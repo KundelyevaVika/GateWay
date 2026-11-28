@@ -1,0 +1,1693 @@
+{
+  "schema_version": "1.0.0-draft",
+  "derived_from": [
+    "../airport.json",
+    "../places.json",
+    "../graph.json"
+  ],
+  "floor": {
+    "id": "f2",
+    "terminal_id": "terminal_main",
+    "source_floor_label": "2",
+    "name": "Этаж 2 — вылет non-Schengen",
+    "level_index": 1,
+    "level_index_basis": "relative_order_only_not_official_storey_number",
+    "elevation_m": null,
+    "image": "floors/floor-2.png",
+    "data": "floors/floor-2.json",
+    "width_px": 2070,
+    "height_px": 390,
+    "source_crop_px": [
+      620,
+      980,
+      2690,
+      1370
+    ],
+    "meters_per_pixel": null,
+    "georeference_control_points": []
+  },
+  "image": "floor-2.png",
+  "places": [
+    {
+      "id": "f2:souvenir",
+      "floor_id": "f2",
+      "name": "Сувениры",
+      "category": "souvenir_shop",
+      "position": {
+        "x": 122,
+        "y": 165
+      },
+      "zone_id": "f2:dep_non",
+      "entrance_node_id": "f2:souvenir_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": []
+    },
+    {
+      "id": "f2:toilets_lounge",
+      "floor_id": "f2",
+      "name": "Туалеты зала non-Schengen",
+      "category": "toilets",
+      "position": {
+        "x": 89,
+        "y": 220
+      },
+      "zone_id": "f2:dep_non",
+      "entrance_node_id": "f2:toilets_lounge_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": []
+    },
+    {
+      "id": "f2:news",
+      "floor_id": "f2",
+      "name": "Газетный киоск",
+      "category": "newsstand",
+      "position": {
+        "x": 533,
+        "y": 177
+      },
+      "zone_id": "f2:dep_non",
+      "entrance_node_id": "f2:news_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": []
+    },
+    {
+      "id": "f2:smoking",
+      "floor_id": "f2",
+      "name": "Зона курения",
+      "category": "smoking_area",
+      "position": {
+        "x": 438,
+        "y": 254
+      },
+      "zone_id": "f2:dep_non",
+      "entrance_node_id": "f2:smoking_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": []
+    },
+    {
+      "id": "f2:coffee",
+      "floor_id": "f2",
+      "name": "Кафе в зале non-Schengen",
+      "category": "cafe",
+      "position": {
+        "x": 478,
+        "y": 261
+      },
+      "zone_id": "f2:dep_non",
+      "entrance_node_id": "f2:coffee_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": []
+    },
+    {
+      "id": "f2:duty",
+      "floor_id": "f2",
+      "name": "Duty Free в зале non-Schengen",
+      "category": "duty_free",
+      "position": {
+        "x": 541,
+        "y": 261
+      },
+      "zone_id": "f2:dep_non",
+      "entrance_node_id": "f2:duty_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": []
+    },
+    {
+      "id": "f2:lift_w",
+      "floor_id": "f2",
+      "name": "Лифт у западной части коридора",
+      "category": "elevator",
+      "position": {
+        "x": 687,
+        "y": 240
+      },
+      "zone_id": "f2:unknown",
+      "entrance_node_id": "f2:lift_w_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": []
+    },
+    {
+      "id": "f2:stairs_w",
+      "floor_id": "f2",
+      "name": "Лестница/эскалатор у западного лифта",
+      "category": "stairs_or_escalator",
+      "position": {
+        "x": 695,
+        "y": 195
+      },
+      "zone_id": "f2:unknown",
+      "entrance_node_id": null,
+      "entrance_status": "unresolved",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": []
+    },
+    {
+      "id": "f2:lift_e",
+      "floor_id": "f2",
+      "name": "Лифт у восточного зала",
+      "category": "elevator",
+      "position": {
+        "x": 1375,
+        "y": 250
+      },
+      "zone_id": "f2:unknown",
+      "entrance_node_id": null,
+      "entrance_status": "unresolved",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": []
+    },
+    {
+      "id": "f2:toilets_e",
+      "floor_id": "f2",
+      "name": "Туалеты у восточного зала",
+      "category": "toilets",
+      "position": {
+        "x": 1365,
+        "y": 314
+      },
+      "zone_id": "f2:unknown",
+      "entrance_node_id": "f2:toilets_e_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": []
+    },
+    {
+      "id": "f2:gate_13",
+      "floor_id": "f2",
+      "name": "Gate 13",
+      "category": "gate",
+      "position": {
+        "x": 182,
+        "y": 86
+      },
+      "zone_id": "f2:dep_non",
+      "entrance_node_id": "f2:gate_13_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": [],
+      "gate_number": "13"
+    },
+    {
+      "id": "f2:gate_12",
+      "floor_id": "f2",
+      "name": "Gate 12",
+      "category": "gate",
+      "position": {
+        "x": 308,
+        "y": 86
+      },
+      "zone_id": "f2:dep_non",
+      "entrance_node_id": "f2:gate_12_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": [],
+      "gate_number": "12"
+    },
+    {
+      "id": "f2:gate_11",
+      "floor_id": "f2",
+      "name": "Gate 11",
+      "category": "gate",
+      "position": {
+        "x": 390,
+        "y": 86
+      },
+      "zone_id": "f2:dep_non",
+      "entrance_node_id": "f2:gate_11_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": [],
+      "gate_number": "11"
+    },
+    {
+      "id": "f2:gate_10",
+      "floor_id": "f2",
+      "name": "Gate 10",
+      "category": "gate",
+      "position": {
+        "x": 520,
+        "y": 86
+      },
+      "zone_id": "f2:dep_non",
+      "entrance_node_id": "f2:gate_10_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": [],
+      "gate_number": "10"
+    },
+    {
+      "id": "f2:gate_9",
+      "floor_id": "f2",
+      "name": "Gate 9",
+      "category": "gate",
+      "position": {
+        "x": 619,
+        "y": 86
+      },
+      "zone_id": "f2:dep_non",
+      "entrance_node_id": "f2:gate_9_approach",
+      "entrance_status": "approximate_approach_not_surveyed_door",
+      "opening_hours": null,
+      "operational_status": "unknown",
+      "wheelchair_accessible": null,
+      "source_id": "bts-terminal-map-2018",
+      "source_page": 1,
+      "evidence": "visible_icon_or_label",
+      "position_accuracy": "approximate",
+      "notes": [
+        "Надпись видна; связь подхода с основной зоной неясна из-за стен и лестницы."
+      ],
+      "gate_number": "9"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "f2:lounge_w",
+      "floor_id": "f2",
+      "x": 170,
+      "y": 178,
+      "zone_id": "f2:dep_non",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:lounge_270",
+      "floor_id": "f2",
+      "x": 270,
+      "y": 178,
+      "zone_id": "f2:dep_non",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:lounge_360",
+      "floor_id": "f2",
+      "x": 360,
+      "y": 178,
+      "zone_id": "f2:dep_non",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:lounge_470",
+      "floor_id": "f2",
+      "x": 470,
+      "y": 178,
+      "zone_id": "f2:dep_non",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:lounge_e",
+      "floor_id": "f2",
+      "x": 510,
+      "y": 178,
+      "zone_id": "f2:dep_non",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:lounge_sw",
+      "floor_id": "f2",
+      "x": 205,
+      "y": 233,
+      "zone_id": "f2:dep_non",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:lounge_s",
+      "floor_id": "f2",
+      "x": 390,
+      "y": 233,
+      "zone_id": "f2:dep_non",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:services_s",
+      "floor_id": "f2",
+      "x": 490,
+      "y": 235,
+      "zone_id": "f2:dep_non",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:corridor_w",
+      "floor_id": "f2",
+      "x": 600,
+      "y": 290,
+      "zone_id": "f2:unknown",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:corridor_lift",
+      "floor_id": "f2",
+      "x": 690,
+      "y": 290,
+      "zone_id": "f2:unknown",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:corridor_mid",
+      "floor_id": "f2",
+      "x": 1100,
+      "y": 290,
+      "zone_id": "f2:unknown",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:corridor_e",
+      "floor_id": "f2",
+      "x": 1300,
+      "y": 290,
+      "zone_id": "f2:unknown",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:east_hall",
+      "floor_id": "f2",
+      "x": 1500,
+      "y": 160,
+      "zone_id": "f2:unknown",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:east_end",
+      "floor_id": "f2",
+      "x": 1900,
+      "y": 160,
+      "zone_id": "f2:unknown",
+      "kind": "junction",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:souvenir_approach",
+      "floor_id": "f2",
+      "x": 152,
+      "y": 178,
+      "zone_id": "f2:dep_non",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:toilets_lounge_approach",
+      "floor_id": "f2",
+      "x": 155,
+      "y": 190,
+      "zone_id": "f2:dep_non",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:news_approach",
+      "floor_id": "f2",
+      "x": 510,
+      "y": 190,
+      "zone_id": "f2:dep_non",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:smoking_approach",
+      "floor_id": "f2",
+      "x": 418,
+      "y": 245,
+      "zone_id": "f2:dep_non",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:coffee_approach",
+      "floor_id": "f2",
+      "x": 475,
+      "y": 235,
+      "zone_id": "f2:dep_non",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:duty_approach",
+      "floor_id": "f2",
+      "x": 520,
+      "y": 235,
+      "zone_id": "f2:dep_non",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:lift_w_approach",
+      "floor_id": "f2",
+      "x": 690,
+      "y": 265,
+      "zone_id": "f2:unknown",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:toilets_e_approach",
+      "floor_id": "f2",
+      "x": 1320,
+      "y": 310,
+      "zone_id": "f2:unknown",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:gate_13_approach",
+      "floor_id": "f2",
+      "x": 180,
+      "y": 150,
+      "zone_id": "f2:dep_non",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:gate_12_approach",
+      "floor_id": "f2",
+      "x": 270,
+      "y": 150,
+      "zone_id": "f2:dep_non",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:gate_11_approach",
+      "floor_id": "f2",
+      "x": 360,
+      "y": 150,
+      "zone_id": "f2:dep_non",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:gate_10_approach",
+      "floor_id": "f2",
+      "x": 470,
+      "y": 150,
+      "zone_id": "f2:dep_non",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "f2:gate_9_approach",
+      "floor_id": "f2",
+      "x": 590,
+      "y": 150,
+      "zone_id": "f2:dep_non",
+      "kind": "poi_approach",
+      "position_accuracy": "approximate",
+      "evidence": "manually_inferred_from_schematic",
+      "source_id": "bts-terminal-map-2018"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0020",
+      "from": "f2:lounge_w",
+      "to": "f2:lounge_270",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 100.0,
+      "cost": 100.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            170,
+            178
+          ],
+          [
+            270,
+            178
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0021",
+      "from": "f2:lounge_270",
+      "to": "f2:lounge_360",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 90.0,
+      "cost": 90.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            270,
+            178
+          ],
+          [
+            360,
+            178
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0022",
+      "from": "f2:lounge_360",
+      "to": "f2:lounge_470",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 110.0,
+      "cost": 110.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            360,
+            178
+          ],
+          [
+            470,
+            178
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0023",
+      "from": "f2:lounge_470",
+      "to": "f2:lounge_e",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 40.0,
+      "cost": 40.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            470,
+            178
+          ],
+          [
+            510,
+            178
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0024",
+      "from": "f2:lounge_w",
+      "to": "f2:lounge_sw",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 65.192,
+      "cost": 65.192,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            170,
+            178
+          ],
+          [
+            205,
+            233
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0025",
+      "from": "f2:lounge_sw",
+      "to": "f2:lounge_s",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 185.0,
+      "cost": 185.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            205,
+            233
+          ],
+          [
+            390,
+            233
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0026",
+      "from": "f2:lounge_s",
+      "to": "f2:services_s",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 100.02,
+      "cost": 100.02,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            390,
+            233
+          ],
+          [
+            490,
+            235
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0027",
+      "from": "f2:corridor_w",
+      "to": "f2:corridor_lift",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 90.0,
+      "cost": 90.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            600,
+            290
+          ],
+          [
+            690,
+            290
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0028",
+      "from": "f2:corridor_lift",
+      "to": "f2:corridor_mid",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 410.0,
+      "cost": 410.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            690,
+            290
+          ],
+          [
+            1100,
+            290
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0029",
+      "from": "f2:corridor_mid",
+      "to": "f2:corridor_e",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 200.0,
+      "cost": 200.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            1100,
+            290
+          ],
+          [
+            1300,
+            290
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0030",
+      "from": "f2:east_hall",
+      "to": "f2:east_end",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 400.0,
+      "cost": 400.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            1500,
+            160
+          ],
+          [
+            1900,
+            160
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0084",
+      "from": "f2:lounge_w",
+      "to": "f2:souvenir_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 18.0,
+      "cost": 18.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            170,
+            178
+          ],
+          [
+            152,
+            178
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0085",
+      "from": "f2:lounge_w",
+      "to": "f2:toilets_lounge_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 19.209,
+      "cost": 19.209,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            170,
+            178
+          ],
+          [
+            155,
+            190
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0086",
+      "from": "f2:lounge_e",
+      "to": "f2:news_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 12.0,
+      "cost": 12.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            510,
+            178
+          ],
+          [
+            510,
+            190
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0087",
+      "from": "f2:lounge_s",
+      "to": "f2:smoking_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 30.463,
+      "cost": 30.463,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            390,
+            233
+          ],
+          [
+            418,
+            245
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0088",
+      "from": "f2:services_s",
+      "to": "f2:coffee_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 15.0,
+      "cost": 15.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            490,
+            235
+          ],
+          [
+            475,
+            235
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0089",
+      "from": "f2:services_s",
+      "to": "f2:duty_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 30.0,
+      "cost": 30.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            490,
+            235
+          ],
+          [
+            520,
+            235
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0090",
+      "from": "f2:corridor_lift",
+      "to": "f2:lift_w_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 25.0,
+      "cost": 25.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            690,
+            290
+          ],
+          [
+            690,
+            265
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0091",
+      "from": "f2:corridor_e",
+      "to": "f2:toilets_e_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 28.284,
+      "cost": 28.284,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            1300,
+            290
+          ],
+          [
+            1320,
+            310
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0092",
+      "from": "f2:lounge_w",
+      "to": "f2:gate_13_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 29.732,
+      "cost": 29.732,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            170,
+            178
+          ],
+          [
+            180,
+            150
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0093",
+      "from": "f2:lounge_270",
+      "to": "f2:gate_12_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 28.0,
+      "cost": 28.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            270,
+            178
+          ],
+          [
+            270,
+            150
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0094",
+      "from": "f2:lounge_360",
+      "to": "f2:gate_11_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 28.0,
+      "cost": 28.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            360,
+            178
+          ],
+          [
+            360,
+            150
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0095",
+      "from": "f2:lounge_470",
+      "to": "f2:gate_10_approach",
+      "kind": "approach",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": true,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 28.0,
+      "cost": 28.0,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Corridor centreline inferred from perspective visitor map; doors, width and current access not verified.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            470,
+            178
+          ],
+          [
+            470,
+            150
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0124",
+      "from": "f2:lounge_e",
+      "to": "f2:gate_9_approach",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": false,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 84.758,
+      "cost": 84.758,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Connection to Gate 9 is ambiguous around the stair/wall geometry.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            510,
+            178
+          ],
+          [
+            590,
+            150
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0125",
+      "from": "f2:services_s",
+      "to": "f2:corridor_w",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": false,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 122.984,
+      "cost": 122.984,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Boundary of non-Schengen lounge and unclassified corridor is not established.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            490,
+            235
+          ],
+          [
+            600,
+            290
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    },
+    {
+      "id": "e0126",
+      "from": "f2:corridor_e",
+      "to": "f2:east_hall",
+      "kind": "walk",
+      "floor_id": "f2",
+      "bidirectional": true,
+      "direction_basis": "prototype_assumption",
+      "enabled": false,
+      "verification": "unverified",
+      "allowed_profiles": [
+        "prototype"
+      ],
+      "length_m": null,
+      "length_px": 238.537,
+      "cost": 238.537,
+      "cost_unit": "schematic_pixel",
+      "duration_s": null,
+      "wheelchair_accessible": null,
+      "operational_status": "unknown",
+      "required_permissions": [],
+      "review_reason": "Exact passage around eastern lift and walls is unresolved.",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            1300,
+            290
+          ],
+          [
+            1500,
+            160
+          ]
+        ]
+      },
+      "source_id": "bts-terminal-map-2018"
+    }
+  ],
+  "zones": [
+    {
+      "id": "f2:unknown",
+      "floor_id": "f2",
+      "name": "Доступ не установлен",
+      "access_class": "unknown",
+      "source_color": null,
+      "geometry": null,
+      "boundary_status": "not_digitized",
+      "classification_basis": "inferred_or_unknown"
+    },
+    {
+      "id": "f2:landside",
+      "floor_id": "f2",
+      "name": "Предполагаемая общедоступная зона",
+      "access_class": "landside",
+      "source_color": null,
+      "geometry": null,
+      "boundary_status": "not_digitized",
+      "classification_basis": "inferred_or_unknown"
+    },
+    {
+      "id": "f2:dep_non",
+      "floor_id": "f2",
+      "name": "Вылет non-Schengen",
+      "access_class": "departures_non_schengen",
+      "source_color": "#62B239",
+      "geometry": null,
+      "boundary_status": "not_digitized",
+      "classification_basis": "source_legend"
+    }
+  ],
+  "vertical_connectors": [
+    {
+      "id": "f2:lift_w",
+      "floor_id": "f2",
+      "kind": "elevator",
+      "position": {
+        "x": 687,
+        "y": 240
+      },
+      "landing_node_id": "f2:lift_w_approach",
+      "connection_group_id": null,
+      "connects_to": [],
+      "verification": "unresolved",
+      "wheelchair_accessible": null
+    },
+    {
+      "id": "f2:stairs_w",
+      "floor_id": "f2",
+      "kind": "stairs_or_escalator",
+      "position": {
+        "x": 695,
+        "y": 195
+      },
+      "landing_node_id": null,
+      "connection_group_id": null,
+      "connects_to": [],
+      "verification": "unresolved",
+      "wheelchair_accessible": null
+    },
+    {
+      "id": "f2:lift_e",
+      "floor_id": "f2",
+      "kind": "elevator",
+      "position": {
+        "x": 1375,
+        "y": 250
+      },
+      "landing_node_id": null,
+      "connection_group_id": null,
+      "connects_to": [],
+      "verification": "unresolved",
+      "wheelchair_accessible": null
+    }
+  ]
+}
