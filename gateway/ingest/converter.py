@@ -3,8 +3,11 @@
 Real: call signs, airlines, other airport, times (shifted to today by default).
 Simulated (listed in every flight's `simulated_fields`): gates, baggage belts, delays,
 cancellations and boarding times. The live status (boarding, departed...) is not stored:
-FlightService derives it from the current time on every request. Gates are always real gates of the terminal map,
-Schengen flights get Schengen gates (floor 3), others get non-Schengen gates (floor 2).
+FlightService derives it from the current time on every request.
+
+Gates are always real gates of the selected airport (gateway/ingest/airports.py): Schengen
+flights get Schengen gates, others non-Schengen gates. For Bratislava they come from the terminal
+map; for Copenhagen from the airport's gate list, linked to the map when it has them.
 """
 from __future__ import annotations
 
@@ -14,12 +17,13 @@ import re
 from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
 
+from gateway.ingest.airports import BRATISLAVA, AirportProfile
 from gateway.ingest.bts_board import BoardRow, map_status
 from gateway.services.flights import BOARDING_CLOSES_MIN, BOARDING_OPENS_MIN
 from gateway.services.places import PlaceService
 
-HOME_ICAO = "LZIB"
-HOME_CITY = "Bratislava"
+HOME_ICAO = BRATISLAVA.icao      # kept for backwards compatibility; use converter.profile
+HOME_CITY = BRATISLAVA.city
 
 AIRPORTS: dict[str, tuple[str, str]] = {
     "LZIB": ("Bratislava", "Slovakia"), "LZKZ": ("Košice", "Slovakia"), "LZTT": ("Poprad-Tatry", "Slovakia"),
@@ -38,12 +42,49 @@ AIRPORTS: dict[str, tuple[str, str]] = {
     "LKTB": ("Brno", "Czech Republic"), "LLBG": ("Tel Aviv", "Israel"), "LMML": ("Malta", "Malta"),
     "LRBV": ("Brașov", "Romania"), "LTFJ": ("Istanbul Sabiha Gökçen", "Turkey"),
     "OMAD": ("Abu Dhabi", "United Arab Emirates"),
+    # Copenhagen network
+    "EKCH": ("Copenhagen", "Denmark"), "EKBI": ("Billund", "Denmark"), "EKAH": ("Aarhus", "Denmark"),
+    "EKYT": ("Aalborg", "Denmark"), "EKRN": ("Bornholm", "Denmark"), "EKSB": ("Sønderborg", "Denmark"),
+    "EKVG": ("Vágar", "Faroe Islands"), "BGSF": ("Kangerlussuaq", "Greenland"), "BGGH": ("Nuuk", "Greenland"),
+    "ESSA": ("Stockholm Arlanda", "Sweden"), "ESGG": ("Gothenburg", "Sweden"), "ENBR": ("Bergen", "Norway"),
+    "ENZV": ("Stavanger", "Norway"), "ENVA": ("Trondheim", "Norway"), "EFHK": ("Helsinki", "Finland"),
+    "BIKF": ("Reykjavík Keflavík", "Iceland"), "EVRA": ("Riga", "Latvia"), "EYVI": ("Vilnius", "Lithuania"),
+    "EETN": ("Tallinn", "Estonia"), "EGLL": ("London Heathrow", "United Kingdom"),
+    "EGKK": ("London Gatwick", "United Kingdom"), "EGPH": ("Edinburgh", "United Kingdom"),
+    "EHAM": ("Amsterdam", "Netherlands"), "LFPG": ("Paris Charles de Gaulle", "France"),
+    "LFPO": ("Paris Orly", "France"), "EDDF": ("Frankfurt", "Germany"), "EDDB": ("Berlin", "Germany"),
+    "EDDH": ("Hamburg", "Germany"), "EDDL": ("Düsseldorf", "Germany"), "EDDS": ("Stuttgart", "Germany"),
+    "LSZH": ("Zurich", "Switzerland"), "LSGG": ("Geneva", "Switzerland"), "LOWW": ("Vienna", "Austria"),
+    "EPWA": ("Warsaw Chopin", "Poland"), "EPKK": ("Kraków", "Poland"), "EPGD": ("Gdańsk", "Poland"),
+    "LHBP": ("Budapest", "Hungary"), "LIPZ": ("Venice", "Italy"), "LEMD": ("Madrid", "Spain"),
+    "LEPA": ("Palma de Mallorca", "Spain"), "GCLP": ("Gran Canaria", "Spain"), "GCTS": ("Tenerife South", "Spain"),
+    "LPPT": ("Lisbon", "Portugal"), "LGIR": ("Heraklion", "Greece"), "LGRP": ("Rhodes", "Greece"),
+    "LCLK": ("Larnaca", "Cyprus"), "LTFM": ("Istanbul", "Turkey"), "LTAI": ("Antalya", "Turkey"),
+    "LROP": ("Bucharest", "Romania"), "LJLJ": ("Ljubljana", "Slovenia"), "LYBE": ("Belgrade", "Serbia"),
+    "OMDB": ("Dubai", "United Arab Emirates"), "OTHH": ("Doha", "Qatar"), "HECA": ("Cairo", "Egypt"),
+    "HEGN": ("Hurghada", "Egypt"), "GMMX": ("Marrakesh", "Morocco"),
+    "KJFK": ("New York JFK", "United States"), "KEWR": ("Newark", "United States"),
+    "KORD": ("Chicago", "United States"), "KLAX": ("Los Angeles", "United States"),
+    "KMIA": ("Miami", "United States"), "KIAD": ("Washington Dulles", "United States"),
+    "KSEA": ("Seattle", "United States"), "CYYZ": ("Toronto", "Canada"), "RJTT": ("Tokyo Haneda", "Japan"),
+    "RJAA": ("Tokyo Narita", "Japan"), "VTBS": ("Bangkok", "Thailand"), "ZBAA": ("Beijing", "China"),
+    "ZSPD": ("Shanghai", "China"), "VIDP": ("Delhi", "India"), "WSSS": ("Singapore", "Singapore"),
 }
 
 AIRLINES: dict[str, str] = {
     "RYR": "Ryanair", "RUK": "Ryanair UK", "WZZ": "Wizz Air", "WMT": "Wizz Air Malta",
     "PGT": "Pegasus Airlines", "MSC": "Air Cairo", "TVQ": "Smartwings Slovakia",
     "BCS": "European Air Transport (DHL)", "SSG": "Slovak Government Flying Service", "AME": "Spanish Air Force",
+    # Copenhagen network
+    "SAS": "SAS", "SZS": "SAS Connect", "NOZ": "Norwegian", "NSZ": "Norwegian", "NAX": "Norwegian",
+    "EZY": "easyJet", "EJU": "easyJet Europe", "EZS": "easyJet Switzerland", "DLH": "Lufthansa", "KLM": "KLM",
+    "AFR": "Air France", "BAW": "British Airways", "FIN": "Finnair", "ICE": "Icelandair", "AUA": "Austrian",
+    "SWR": "Swiss", "BEL": "Brussels Airlines", "IBE": "Iberia", "VLG": "Vueling", "TAP": "TAP Air Portugal",
+    "AEE": "Aegean", "EWG": "Eurowings", "BTI": "airBaltic", "DTR": "DAT", "WIF": "Widerøe",
+    "TRA": "Transavia", "TVF": "Transavia France", "UAL": "United Airlines", "DAL": "Delta",
+    "GRL": "Air Greenland", "FLI": "Atlantic Airways", "THY": "Turkish Airlines", "UAE": "Emirates",
+    "QTR": "Qatar Airways", "LOT": "LOT Polish Airlines", "ETD": "Etihad", "SIA": "Singapore Airlines",
+    "THA": "Thai Airways", "CCA": "Air China", "AIC": "Air India", "SXS": "SunExpress",
 }
 
 SCHENGEN = {
@@ -57,11 +98,20 @@ SIMULATED = ("gate", "belt", "status", "delay_minutes", "boarding_start", "board
 
 
 class FlightConverter:
-    def __init__(self, places: PlaceService, tz: tzinfo):
-        self.tz = tz
-        self.schengen_gates = places.gates(schengen=True)
-        self.other_gates = places.gates(schengen=False)
-        self.belts = places.belts()
+    def __init__(self, places: PlaceService, tz: tzinfo, profile: AirportProfile = BRATISLAVA):
+        self.tz, self.profile = tz, profile
+        map_gates = {p.name.lower(): p for p in places.search(category="gate")}
+        if profile.gates_from_map:
+            # (label, place id) pairs from the terminal map
+            self.schengen_gates = [(p.name, p.id) for p in places.gates(schengen=True)]
+            self.other_gates = [(p.name, p.id) for p in places.gates(schengen=False)]
+        else:
+            def link(label: str) -> tuple[str, str | None]:
+                place = map_gates.get(f"gate {label}".lower()) or map_gates.get(label.lower())
+                return f"Gate {label}", place.id if place else None
+            self.schengen_gates = [link(g) for g in profile.gates_schengen]
+            self.other_gates = [link(g) for g in profile.gates_non_schengen]
+        self.belts = places.belts() if profile.belts_from_map else []
         self.gates_by_number = {int(p.number): p for p in places.search(category="gate")
                                 if p.number and p.number.isdigit()}
 
@@ -108,7 +158,7 @@ class FlightConverter:
             for movement in raw.get(key, []):
                 callsign = (movement.get("callsign") or "").strip()
                 other = movement.get(other_field)
-                if not callsign or movement.get(ts_field) is None or other == HOME_ICAO:
+                if not callsign or movement.get(ts_field) is None or other == self.profile.icao:
                     continue
                 seen[callsign] = seen.get(callsign, 0) + 1
                 flight_id = callsign if seen[callsign] == 1 else f"{callsign}-{seen[callsign]}"
@@ -120,8 +170,8 @@ class FlightConverter:
                 cancelled, delay = self._plan(rng) if shift_to_today else (False, 0)
                 flight: dict[str, Any] = {
                     "flight_id": flight_id, "type": kind, "airline": self.airline(callsign),
-                    "origin": HOME_CITY if kind == "departure" else city,
-                    "destination": city if kind == "departure" else HOME_CITY,
+                    "origin": self.profile.city if kind == "departure" else city,
+                    "destination": city if kind == "departure" else self.profile.city,
                     "country": country, "schengen": schengen,
                     "scheduled": when.isoformat(), "status": "cancelled" if cancelled else "scheduled",
                     "delay_minutes": delay,
@@ -131,8 +181,8 @@ class FlightConverter:
                 if kind == "departure":
                     pool = self.other_gates if schengen is False else self.schengen_gates
                     if pool:
-                        gate = rng.choice(pool)
-                        flight.update(gate=gate.name, gate_place_id=gate.id)
+                        label, place_id = rng.choice(pool)
+                        flight.update(gate=label, gate_place_id=place_id)
                     expected = when + timedelta(minutes=delay)
                     flight["boarding_start"] = (expected - timedelta(minutes=BOARDING_OPENS_MIN)).isoformat()
                     flight["boarding_end"] = (expected - timedelta(minutes=BOARDING_CLOSES_MIN)).isoformat()
@@ -144,7 +194,7 @@ class FlightConverter:
 
         flights.sort(key=lambda f: f["scheduled"])
         return {
-            "airport": {"icao": HOME_ICAO, "city": HOME_CITY},
+            "airport": {"icao": self.profile.icao, "iata": self.profile.iata, "city": self.profile.city},
             "generated_at": now.isoformat(timespec="seconds"),
             "source": "opensky",
             "simulated": list(SIMULATED),
@@ -184,7 +234,7 @@ class FlightConverter:
             gate = self.gates_by_number.get(row.gate) if row.gate else None
             flights.append({
                 "flight_id": row.flight_id, "type": "departure", "airline": row.airline or "Unknown",
-                "origin": HOME_CITY, "destination": city, "country": country,
+                "origin": self.profile.city, "destination": city, "country": country,
                 "schengen": None if country == "Unknown" else country in SCHENGEN,
                 "scheduled": when.isoformat(), "delay_minutes": delay,
                 "status": status or "scheduled", "live_status": status is not None,

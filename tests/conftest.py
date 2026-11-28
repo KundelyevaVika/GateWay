@@ -27,13 +27,19 @@ class ScriptedLLM(LLMClient):
 def settings(tmp_path):
     data = tmp_path / "data"
     shutil.copytree(PROJECT_ROOT / "data", data, ignore=shutil.ignore_patterns("flights.json"))
-    return Settings(data_dir=data, refresh_flights_on_start=False,
+    # The terminal map and the recorded sample in data/ are Bratislava's, so tests run on LZIB.
+    return Settings(data_dir=data, airport="LZIB", refresh_flights_on_start=False,
                     opensky_credentials=tmp_path / "missing-credentials.json")
+
+
+def afternoon() -> datetime:
+    """Tests run at a fixed 16:00 so flight statuses do not depend on when pytest is run."""
+    return datetime.now(TZ).replace(hour=16, minute=0, second=0, microsecond=0)
 
 
 @pytest.fixture()
 def container(settings):
-    c = Container(settings, llm=ScriptedLLM([]))
+    c = Container(settings, llm=ScriptedLLM([]), clock=afternoon)
     c.flight_updater.update("sample")
     return c
 
