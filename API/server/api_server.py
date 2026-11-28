@@ -12,7 +12,7 @@ app = FastAPI(
 )
 
 BASE_DIR = Path(__file__).resolve().parent
-DATA_FILE = BASE_DIR / "data.json"            # результат convert_flights.py
+DATA_FILE = BASE_DIR / "data.json"            # результат getFlightAPI.py
 PROMPT_FILE = BASE_DIR / "prompt.txt"         # системный промпт для ИИ (необязательный файл)
 
 OLLAMA_URL = "http://localhost:11434/api/chat"
@@ -32,7 +32,7 @@ DEFAULT_PROMPT = (
 def load_data() -> dict:
     """Читает data.json и возвращает словарь."""
     if not DATA_FILE.is_file():
-        raise HTTPException(status_code=404, detail="data.json not found. Run convert_flights.py first.")
+        raise HTTPException(status_code=404, detail="data.json not found. Run getFlightAPI.py first.")
     return json.loads(DATA_FILE.read_text(encoding="utf-8"))
 
 
@@ -123,8 +123,7 @@ def refresh():
     """Скачивает вчерашние рейсы из OpenSky и пересобирает data.json (занимает 10–30 секунд)."""
     try:
         # Импорт внутри функции: если opensky_api не установлен, остальной API всё равно работает
-        from getFlightAPI import _default_yesterday_interval, fetch_bratislava_flights, save_to_json
-        from convert_flights import DEFAULT_INPUT, convert
+        from getFlightAPI import _default_yesterday_interval, convert, fetch_bratislava_flights
     except ImportError as e:
         raise HTTPException(status_code=500, detail=f"Cannot import fetch/convert scripts: {e}")
 
@@ -133,7 +132,6 @@ def refresh():
         raw = fetch_bratislava_flights(begin=begin, end=end)
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"OpenSky request failed: {e}")
-    save_to_json(raw, DEFAULT_INPUT)
 
     result = convert(raw, shift_to_today=True)
     DATA_FILE.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
