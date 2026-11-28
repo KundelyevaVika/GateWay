@@ -117,15 +117,17 @@ def load_places() -> List[Dict[str, Any]]:
         data = json.load(f)
     return data.get("places", [])
 
-def _find_nearest_junction(graph: Dict[str, Any], x: float, y: float) -> str:
-    """Return the ID of the junction node whose (x, y) coordinates are closest
-    to the supplied point. Uses Euclidean distance. Raises ``RuntimeError`` if
-    no junction nodes are present.
+def _find_nearest_junction(graph: Dict[str, Any], floor_id: str, x: float, y: float) -> str:
+    """Return the ID of the junction node on ``floor_id`` whose (x, y) coordinates
+    are closest to the supplied point. Uses Euclidean distance. Raises
+    ``RuntimeError`` if no matching junction nodes are present on that floor.
     """
     nearest_id: str | None = None
     nearest_dist = math.inf
     for node in graph.get("nodes", []):
         if node.get("kind") != "junction":
+            continue
+        if node.get("floor_id") != floor_id:
             continue
         nx = node.get("x")
         ny = node.get("y")
@@ -136,7 +138,7 @@ def _find_nearest_junction(graph: Dict[str, Any], x: float, y: float) -> str:
             nearest_dist = dist
             nearest_id = node.get("id")
     if nearest_id is None:
-        raise RuntimeError("No junction nodes found in graph data")
+        raise RuntimeError(f"No junction nodes found on floor {floor_id!r} in graph data")
     return nearest_id
 
 
@@ -216,17 +218,19 @@ def concatenate_routes(base: Dict[str, Any], segment: Dict[str, Any]) -> Dict[st
 def find_path(
     start_x: float,
     start_y: float,
+    start_floor_id: str,
     destination_place_id: str,
     category_codes: List[str],
 ) -> List[Dict[str, Any]]:
-    """Find a path starting from a pixel coordinate (`start_x`, `start_y`),
-    optionally visiting places of the requested ``category_codes`` (in the given
-    order), and ending at the entrance node of ``destination_place_id``.
+    """Find a path starting from a pixel coordinate (`start_x`, `start_y`) on a
+    known floor (`start_floor_id`), optionally visiting places of the requested
+    ``category_codes`` (in the given order), and ending at the entrance node of
+    ``destination_place_id``.
 
     The ``start_x`` and ``start_y`` values are pixel coordinates in the same
     coordinate system as the nodes defined in ``graph.json``. The function first
-    finds the nearest junction node to these pixel coordinates and uses it as the
-    start of the routing algorithm.
+    finds the nearest junction node **on the specified floor** to these pixel
+    coordinates and uses it as the start of the routing algorithm.
 
     Returns a list of simplified junction dictionaries containing only the
     ``floor_id``, ``x`` and ``y`` pixel coordinates for each junction traversed.
@@ -242,8 +246,8 @@ def find_path(
     """
     # Load static data once per module import
     graph = GRAPH_DATA
-    # Find the nearest junction to the supplied (x, y) start coordinates
-    start_junction_id = _find_nearest_junction(graph, start_x, start_y)
+    # Find the nearest junction on the specified floor to the supplied (x, y) start coordinates
+    start_junction_id = _find_nearest_junction(graph, start_floor_id, start_x, start_y)
     places = load_places()
     place_by_id = {p["id"]: p for p in places}
     dest_place = place_by_id.get(destination_place_id)
