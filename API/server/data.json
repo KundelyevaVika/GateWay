@@ -3,7 +3,7 @@
     "icao": "LZIB",
     "city": "Bratislava"
   },
-  "generated_at": "2026-11-28T16:15:02+01:00",
+  "generated_at": "2026-11-28T16:37:40+01:00",
   "source": "OpenSky Network (gates/statuses are simulated)",
   "flights": [
     {
@@ -799,7 +799,7 @@
       "country": "Slovakia",
       "gate": "A9",
       "scheduled": "2026-11-28T16:10:00+01:00",
-      "status": "delayed",
+      "status": "boarding",
       "delay_minutes": 60,
       "icao24": "471f9f",
       "other_airport_icao": "LZKZ"
@@ -813,7 +813,7 @@
       "country": "Spain",
       "gate": "C10",
       "scheduled": "2026-11-28T16:20:00+01:00",
-      "status": "boarding",
+      "status": "departed",
       "delay_minutes": 0,
       "icao24": "4d2426",
       "other_airport_icao": "LEMG"
@@ -827,7 +827,7 @@
       "country": "Greece",
       "gate": "D3",
       "scheduled": "2026-11-28T16:33:00+01:00",
-      "status": "approaching",
+      "status": "landed",
       "delay_minutes": 0,
       "icao24": "48c124",
       "other_airport_icao": "LGTS"
