@@ -1,0 +1,10 @@
+# Runs the test suite on every merge request and push.
+# Needs a GitLab runner; if the school GitLab has none, run `pytest` locally before merging.
+test:
+  image: python:3.12-slim
+  script:
+    - pip install --quiet fastapi uvicorn httpx pydantic tzdata pytest
+    - pytest -q
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH

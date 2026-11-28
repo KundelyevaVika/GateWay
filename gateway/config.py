@@ -22,6 +22,9 @@ class Settings:
     # Flights
     opensky_credentials: Path = PROJECT_ROOT / "credentials.json"
     refresh_flights_on_start: bool = True
+    # Official bts.aero departures board (live gates/statuses). Off by default: see ingest/bts_board.py
+    use_bts_board: bool = False
+    bts_refresh_minutes: int = 5
 
     @property
     def flights_file(self) -> Path:
@@ -42,4 +45,6 @@ class Settings:
             llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", default.llm_timeout_s)),
             opensky_credentials=Path(os.getenv("OPENSKY_CREDENTIALS", default.opensky_credentials)),
             refresh_flights_on_start=os.getenv("REFRESH_FLIGHTS_ON_START", "1") != "0",
+            use_bts_board=os.getenv("GATEWAY_BTS_BOARD", "0") == "1",
+            bts_refresh_minutes=int(os.getenv("BTS_REFRESH_MINUTES", default.bts_refresh_minutes)),
         )

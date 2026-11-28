@@ -1,6 +1,8 @@
 """FastAPI application: API under /api, the web app under /."""
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 from contextlib import asynccontextmanager
 
@@ -21,16 +23,36 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     settings = settings or Settings.from_env()
     container = Container(settings, llm=llm)
 
+    def refresh_flights() -> None:
+        try:
+            result = container.flight_updater.ensure_fresh()
+            if result:
+                log.info("Flights refreshed from %s: %s flights", result["source"], result["flights"])
+                for warning in result["warnings"]:
+                    log.warning(warning)
+        except Exception:  # noqa: BLE001 - never stop the server because of flight data
+            log.exception("Could not refresh flights; serving the existing file")
+
+    async def keep_board_fresh() -> None:
+        while True:
+            await asyncio.sleep(settings.bts_refresh_minutes * 60)
+            await asyncio.to_thread(refresh_flights)
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        background = None
         if settings.refresh_flights_on_start:
-            try:
-                result = container.flight_updater.ensure_fresh()
-                if result:
-                    log.info("Flights refreshed from %s: %s flights", result["source"], result["flights"])
-            except Exception:  # noqa: BLE001 - never block start-up on flight data
-                log.exception("Could not refresh flights; serving the existing file")
+            await asyncio.to_thread(refresh_flights)
+            if settings.use_bts_board:
+                background = asyncio.create_task(keep_board_fresh())
+        llm = await container.llm_health.check()
+        if not llm["ready"]:
+            log.warning("AI chat is not ready (%s). %s", llm["reason"], llm.get("hint", ""))
         yield
+        if background:
+            background.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await background
         await container.llm.close()
 
     app = FastAPI(title="Gateway — Ask the Airport", version="1.0.0", lifespan=lifespan,

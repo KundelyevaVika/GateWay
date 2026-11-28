@@ -7,7 +7,9 @@ from zoneinfo import ZoneInfo
 from gateway.agent import ChatAgent, LLMClient, OllamaClient, ToolRegistry
 from gateway.agent.grounding import Grounder
 from gateway.agent.tools import FindPlacesTool, GetFlightTool, GetInfoTool, GetRouteTool, SearchFlightsTool
+from gateway.api.llm_health import AlwaysReady, LLMHealthCheck
 from gateway.config import Settings
+from gateway.ingest.bts_board import BtsBoardClient
 from gateway.ingest.converter import FlightConverter
 from gateway.ingest.opensky import OpenSkyClient
 from gateway.ingest.updater import FlightUpdater
@@ -42,10 +44,14 @@ class Container:
             client=OpenSkyClient(settings.opensky_credentials),
             sample_path=settings.opensky_sample_file,
             clock=self.now,
+            board=BtsBoardClient() if settings.use_bts_board else None,
+            board_refresh_minutes=settings.bts_refresh_minutes,
         )
 
         # assistant
         self.llm = llm or OllamaClient(settings.ollama_url, settings.ollama_model, settings.llm_timeout_s)
+        self.llm_health = (LLMHealthCheck(settings.ollama_url, settings.ollama_model)
+                           if isinstance(self.llm, OllamaClient) else AlwaysReady())
         self.tools = ToolRegistry([
             GetFlightTool(self.flights),
             SearchFlightsTool(self.flights),

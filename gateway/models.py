@@ -96,6 +96,7 @@ class Flight:
     boarding_start: datetime | None = None
     boarding_end: datetime | None = None
     simulated_fields: tuple[str, ...] = ()
+    live_status: bool = False      # True when status comes from the airport's own board
     icao24: str | None = None
     other_airport_icao: str | None = None
 
@@ -118,6 +119,7 @@ class Flight:
             belt_place_id=raw.get("belt_place_id"), boarding_start=dt(raw.get("boarding_start")),
             boarding_end=dt(raw.get("boarding_end")),
             simulated_fields=tuple(raw.get("simulated_fields") or ()),
+            live_status=bool(raw.get("live_status")),
             icao24=raw.get("icao24"), other_airport_icao=raw.get("other_airport_icao"),
         )
 

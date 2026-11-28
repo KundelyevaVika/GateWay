@@ -14,6 +14,7 @@ import re
 from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
 
+from gateway.ingest.bts_board import BoardRow, map_status
 from gateway.services.flights import BOARDING_CLOSES_MIN, BOARDING_OPENS_MIN
 from gateway.services.places import PlaceService
 
@@ -61,6 +62,8 @@ class FlightConverter:
         self.schengen_gates = places.gates(schengen=True)
         self.other_gates = places.gates(schengen=False)
         self.belts = places.belts()
+        self.gates_by_number = {int(p.number): p for p in places.search(category="gate")
+                                if p.number and p.number.isdigit()}
 
     # -- small lookups ----------------------------------------------------------
     @staticmethod
@@ -147,3 +150,49 @@ class FlightConverter:
             "simulated": list(SIMULATED),
             "flights": flights,
         }
+
+    # -- official board (bts.aero) -----------------------------------------------
+    @staticmethod
+    def _city_country(destination: str) -> tuple[str, str]:
+        name = destination.replace("-", " ").title()
+        key = name.lower()
+        for city, country in AIRPORTS.values():
+            if city.lower() == key or city.lower().startswith(key.split()[0]):
+                return name, country
+        return name, "Unknown"
+
+    def from_board(self, rows: list[BoardRow], now: datetime) -> list[dict[str, Any]]:
+        """Departures from the airport's own board: real gate, times and status."""
+        flights, previous = [], None
+        day = now.date()
+        for row in rows:
+            hh, mm = map(int, row.scheduled.split(":"))
+            when = datetime(day.year, day.month, day.day, hh, mm, tzinfo=self.tz)
+            if previous and when < previous - timedelta(hours=6):   # board wrapped past midnight
+                day = day + timedelta(days=1)
+                when += timedelta(days=1)
+            previous = when
+            expected = when
+            if row.expected:
+                eh, em = map(int, row.expected.split(":"))
+                expected = when.replace(hour=eh, minute=em)
+                if expected < when - timedelta(hours=6):
+                    expected += timedelta(days=1)
+            delay = max(0, int((expected - when).total_seconds() // 60))
+            status = map_status(row.raw_status)
+            city, country = self._city_country(row.destination)
+            gate = self.gates_by_number.get(row.gate) if row.gate else None
+            flights.append({
+                "flight_id": row.flight_id, "type": "departure", "airline": row.airline or "Unknown",
+                "origin": HOME_CITY, "destination": city, "country": country,
+                "schengen": None if country == "Unknown" else country in SCHENGEN,
+                "scheduled": when.isoformat(), "delay_minutes": delay,
+                "status": status or "scheduled", "live_status": status is not None,
+                "board_status": row.raw_status,
+                "gate": f"Gate {row.gate}" if row.gate else None,
+                "gate_place_id": gate.id if gate else None,
+                "boarding_start": (expected - timedelta(minutes=BOARDING_OPENS_MIN)).isoformat(),
+                "boarding_end": (expected - timedelta(minutes=BOARDING_CLOSES_MIN)).isoformat(),
+                "simulated_fields": ["boarding_start", "boarding_end"] + ([] if status else ["status"]),
+            })
+        return flights

@@ -9,6 +9,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from gateway.agent import AgentError
 from gateway.api.container import Container
+from gateway.ingest.bts_board import BtsBoardError
 from gateway.ingest.opensky import OpenSkyError
 from gateway.services import RouteNotFound, RouteRequest
 
@@ -28,10 +29,15 @@ def not_found(what: str) -> HTTPException:
 
 # ------------------------------------------------------------------ airport & map
 @router.get("/health")
-def health(request: Request) -> dict[str, Any]:
+async def health(request: Request) -> dict[str, Any]:
+    """Server, flight data and AI status. llm_ready=false means the chat will not answer."""
     c = app_container(request)
-    return {"status": "ok", "flights": len(c.flights.all()), "flights_generated_at": c.flights.meta().get("generated_at"),
-            "model": c.llm.name, "now": c.now().isoformat(timespec="minutes")}
+    llm = await c.llm_health.check()
+    meta = c.flights.meta()
+    return {"status": "ok", "now": c.now().isoformat(timespec="minutes"),
+            "flights": len(c.flights.all()), "flights_source": meta.get("source"),
+            "flights_generated_at": meta.get("generated_at"),
+            "model": c.llm.name, "llm_ready": llm["ready"], "llm": llm}
 
 
 @router.get("/airport")
@@ -112,11 +118,14 @@ def flight_stats(request: Request) -> dict[str, Any]:
 
 
 @router.post("/flights/refresh")
-def refresh_flights(request: Request, source: Literal["auto", "opensky", "sample"] = "auto") -> dict[str, Any]:
+def refresh_flights(request: Request,
+                    source: Literal["auto", "opensky", "sample", "bts"] = "auto") -> dict[str, Any]:
     try:
         return app_container(request).flight_updater.update(source)
     except OpenSkyError as exc:
         raise HTTPException(502, {"code": "opensky_failed", "message": str(exc)}) from None
+    except BtsBoardError as exc:
+        raise HTTPException(502, {"code": "bts_board_failed", "message": str(exc)}) from None
 
 
 @router.get("/flights/{flight_id}")

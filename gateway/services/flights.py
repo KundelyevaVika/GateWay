@@ -18,8 +18,8 @@ class StatusPolicy:
 
     @staticmethod
     def status(flight: Flight, now: datetime) -> str:
-        if flight.status == "cancelled":
-            return "cancelled"
+        if flight.live_status or flight.status == "cancelled":
+            return flight.status
         left = (flight.expected - now).total_seconds() / 60
         if flight.type == "departure":
             if left < -5:
@@ -113,7 +113,7 @@ class FlightService:
             "minutes_to_boarding_end": minutes(flight.boarding_end),
             "boarding_state": None,
             "highlight_red": None,
-            "basis": "Boarding times are simulated: expected departure minus 40 / 20 minutes.",
+            "basis": "Boarding window is estimated: expected departure minus 40 / 20 minutes.",
         }
         if flight.status == "cancelled":
             result.update(boarding_state="cancelled", highlight_red=True)

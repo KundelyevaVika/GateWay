@@ -3,7 +3,12 @@
 Мобильный помощник пассажира аэропорта Братиславы. Пассажир спрашивает словами — приложение
 отвечает с источником, показывает карточку рейса и рисует маршрут по терминалу.
 
-## Запуск за 4 команды
+## Запуск
+
+**Windows, одной командой:** дважды щёлкнуть `start_demo.bat` (или `start_demo.bat live` — с официальным
+табло аэропорта). Скрипт сам создаст `.venv`, поставит пакеты, скачает модель и запустит сервер.
+
+**Вручную:**
 
 ```bash
 python -m venv .venv && .venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
@@ -21,6 +26,41 @@ python run.py                                           # → http://localhost:8
 * Тесты: `pytest` (не нужны ни Ollama, ни интернет).
 * Другая модель: `ollama pull qwen2.5:7b`, затем `set OLLAMA_MODEL=qwen2.5:7b` (macOS/Linux: `export ...`)
   перед `python run.py`. Модели крупнее llama3.2 лучше следуют протоколу, но им нужно больше памяти.
+
+### Проверка, что всё готово
+
+`GET /api/health` → `llm_ready: true` (Ollama запущена и модель скачана), `flights` > 0 и
+`flights_source` — откуда рейсы. Если `llm_ready: false`, в `llm.hint` написано, что сделать.
+
+### Официальное табло аэропорта (живые гейты и статусы)
+
+`GATEWAY_BTS_BOARD=1` (или `start_demo.bat live`) — вылеты берутся с официального табло
+bts.aero (страница vertical boarding display): настоящие гейты, задержки и статусы, обновление раз в
+5 минут (`BTS_REFRESH_MINUTES`). Прилёты остаются из OpenSky. Если страница недоступна или её вёрстка
+изменилась, сервер пишет предупреждение и работает на записанных данных.
+Условий использования сайта, разрешающих или запрещающих такое использование, мы не нашли
+(проверено 28.11.2026), поэтому опция выключена по умолчанию и предназначена только для демо;
+для настоящего продукта нужно разрешение аэропорта. Вручную: `python -m gateway.ingest.updater --source bts`.
+
+### Демо-стенд
+
+1. Самый мощный ноутбук команды (модели нужно ~4 ГБ памяти, qwen2.5:7b — ~8 ГБ).
+2. Запустить Ollama, затем `start_demo.bat` (или `start_demo.bat live`).
+3. Открыть `/api/health`: `llm_ready: true`.
+4. VS Code → Ports → Forward a Port → 8000 → Port Visibility: Public.
+   Ссылка для жюри: `https://<ваш-туннель>-8000.euw.devtunnels.ms/` ← вписать сюда перед демо.
+5. Пройти демо-сценарий на телефоне.
+
+### Если на демо пропал интернет
+
+Работает без сети: сервер, табло (рейсы из `data/opensky_sample.json`), карта, маршруты, справка и чат
+(модель локальная). Не работают только туннель для чужих телефонов и живое табло. Поэтому: показывать
+с того же ноутбука на `http://localhost:8000` (окно браузера в мобильном режиме, F12 → телефон) и
+держать записанное видео демо.
+
+### Проверка перед слиянием
+
+`pytest` локально; в GitLab тесты запускаются сами по `.gitlab-ci.yml`, если на сервере есть runner.
 
 ### Как ИИ получает факты
 Перед вопросом к модели сервер сам подбирает нужные данные (`gateway/agent/grounding.py`): выбранный
@@ -55,10 +95,10 @@ python run.py                                           # → http://localhost:8
 |---|---|---|
 | `data/` | план терминала, места, граф проходов, справка с источниками, рейсы | 1. Данные |
 | `gateway/services/routing.py` | `Graph`, `PathFinder`, `RoutePlanner`: маршрут, остановки по пути, смена этажа | 2. Маршруты |
-| `gateway/api/`, `gateway/ingest/`, `run.py` | сервер, загрузка рейсов из OpenSky | 3. Сервер |
+| `gateway/api/`, `gateway/ingest/`, `run.py`, `start_demo.bat` | сервер, рейсы из OpenSky и с табло аэропорта, демо-запуск | 3. Сервер |
 | `gateway/agent/` | `ChatAgent`, `OllamaClient`, инструменты, промпт | 4. ИИ |
 | `gateway/web/` | мобильный клиент: помощник, рейс, карта, табло | 5. Интерфейс |
-| `tests/` | 30 тестов на всё выше | все |
+| `tests/` | 38 тестов на всё выше | все |
 
 ## API
 
@@ -66,11 +106,12 @@ python run.py                                           # → http://localhost:8
 |---|---|
 | `GET /api/flights?type=&status=&city=&airline=&country=&gate=&q=` | табло с фильтрами |
 | `GET /api/flights/{id}` | карточка рейса + `timing` (сколько до посадки) |
-| `GET /api/flights/stats`, `POST /api/flights/refresh?source=auto\|opensky\|sample` | сводка, обновление |
+| `GET /api/flights/stats`, `POST /api/flights/refresh?source=auto\|opensky\|sample\|bts` | сводка, обновление |
 | `GET /api/places?category=&q=&floor=&routable=` | места терминала |
 | `GET /api/route?to=&to_category=&from_place=\|floor&x&y&via=cafe,toilet&accessible=` | маршрут по этажам |
 | `GET /api/info`, `GET /api/info/{topic}` | правила, транспорт, права пассажира — со ссылками |
 | `GET /api/airport`, `GET /api/floors/{id}/image` | этажи и картинки планов |
+| `GET /api/health` | статус сервера, рейсов и ИИ (`llm_ready`) |
 | `POST /api/chat` `{message, context:{flight_id, location_place_id \| floor_id,x,y, needs:["wheelchair"]}}` | ответ ИИ: `reply_text`, `sources`, `flight`, `routes`, `actions`, `ui_flags` |
 
 ## Честность данных (это часть питча: «Can I trust this information?»)
