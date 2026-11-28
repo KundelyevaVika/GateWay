@@ -34,7 +34,7 @@ async def health(request: Request) -> dict[str, Any]:
     c = app_container(request)
     llm = await c.llm_health.check()
     meta = c.flights.meta()
-    return {"status": "ok", "now": c.now().isoformat(timespec="minutes"),
+    return {"status": "ok", "airport": c.airport.icao, "now": c.now().isoformat(timespec="minutes"),
             "flights": len(c.flights.all()), "flights_source": meta.get("source"),
             "flights_generated_at": meta.get("generated_at"),
             "model": c.llm.name, "llm_ready": llm["ready"], "llm": llm}

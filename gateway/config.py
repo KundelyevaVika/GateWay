@@ -8,12 +8,33 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
+def load_dotenv(path: Path = PROJECT_ROOT / ".env") -> None:
+    """Read KEY=VALUE lines from .env into os.environ (real environment wins).
+    .env is in .gitignore: keys stay on this machine."""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip().removeprefix("export ").strip()
+        os.environ.setdefault(key, value.strip().strip('"').strip("'"))
+
+
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path = PROJECT_ROOT / "data"
     web_dir: Path = PROJECT_ROOT / "gateway" / "web"
-    timezone: str = "Europe/Bratislava"
-    # LLM (Ollama running on the server machine)
+    # Airport of the flight board: "EKCH" (Copenhagen) or "LZIB" (Bratislava). See ingest/airports.py
+    airport: str = "EKCH"
+    timezone: str = ""                  # empty = the airport's own time zone
+    # LLM: "ollama" (local) or "openai" (any OpenAI-compatible API, e.g. the hackathon API)
+    llm_provider: str = "ollama"
+    llm_base_url: str = ""
+    llm_api_key: str = ""
+    llm_model: str = ""
+    llm_reasoning_effort: str = ""      # e.g. "low": less "thinking" before the answer = faster
     ollama_url: str = "http://localhost:11434"
     ollama_model: str = "llama3.2"
     llm_timeout_s: float = 120.0
@@ -32,13 +53,28 @@ class Settings:
 
     @property
     def opensky_sample_file(self) -> Path:
-        return self.data_dir / "opensky_sample.json"
+        """Recorded OpenSky day used offline. Bratislava's lives in data/ (made by the data team);
+        other airports' samples are saved by `python -m gateway.ingest.updater --save-sample`."""
+        if self.airport.upper() in ("LZIB", "BTS"):
+            return self.data_dir / "opensky_sample.json"
+        return PROJECT_ROOT / "gateway" / "ingest" / "samples" / f"{self.airport.upper()}.json"
 
     @classmethod
     def from_env(cls) -> "Settings":
+        load_dotenv()
         default = cls()
+        base_url = (os.getenv("LLM_BASE_URL") or os.getenv("PERUN_BASE_URL") or os.getenv("OPENAI_BASE_URL")
+                    or os.getenv("OPENAI_API_BASE") or "")
+        api_key = os.getenv("LLM_API_KEY") or os.getenv("PERUN_API_KEY") or os.getenv("OPENAI_API_KEY") or ""
+        provider = os.getenv("LLM_PROVIDER") or ("openai" if base_url and api_key else default.llm_provider)
         return cls(
+            llm_provider=provider.lower(),
+            llm_base_url=base_url,
+            llm_api_key=api_key,
+            llm_model=os.getenv("LLM_MODEL") or os.getenv("OPENAI_MODEL") or "",
+            llm_reasoning_effort=os.getenv("LLM_REASONING_EFFORT", ""),
             data_dir=Path(os.getenv("GATEWAY_DATA_DIR", default.data_dir)),
+            airport=os.getenv("GATEWAY_AIRPORT", default.airport),
             timezone=os.getenv("AIRPORT_TIMEZONE", default.timezone),
             ollama_url=os.getenv("OLLAMA_URL", default.ollama_url),
             ollama_model=os.getenv("OLLAMA_MODEL", default.ollama_model),

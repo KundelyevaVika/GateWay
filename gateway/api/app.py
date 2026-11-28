@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from gateway.agent import LLMClient
 from gateway.api.container import Container
 from gateway.api.routes import router
+from gateway.ingest.opensky import OpenSkyError
 from gateway.config import Settings
 
 log = logging.getLogger("gateway")
@@ -30,6 +31,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
                 log.info("Flights refreshed from %s: %s flights", result["source"], result["flights"])
                 for warning in result["warnings"]:
                     log.warning(warning)
+        except OpenSkyError as exc:
+            log.warning("No flight data: %s", exc)
         except Exception:  # noqa: BLE001 - never stop the server because of flight data
             log.exception("Could not refresh flights; serving the existing file")
 
