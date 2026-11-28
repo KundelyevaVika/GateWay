@@ -4,6 +4,12 @@ The reply envelope keeps the format the team agreed on (reply_text, sources, ui_
 actions, routes, errors, limit_reached) and adds `flight` for the flight card.
 Everything shown in the UI (routes, flight card, sources) comes from tool results,
 never from the model's text.
+
+Dialogue history lets the model resolve follow-ups ("а автобусом?" after a taxi question).
+The request shape stays {message, context}, so the agent remembers the last turns itself
+(gateway.agent.session); they are placed before the current question, so the model answers
+the new question in context. An explicit `history` of [{"role", "text"}] still wins if the
+route layer ever forwards one.
 """
 from __future__ import annotations
 
@@ -17,10 +23,34 @@ from typing import Any, Callable
 from gateway.agent.grounding import Grounder
 from gateway.agent.llm import AgentError, LLMClient
 from gateway.agent.prompts import SYSTEM_PROMPT
+from gateway.agent.session import MAX_HISTORY_CHARS, MAX_HISTORY_TURNS, ConversationMemory, conversation_key
 from gateway.agent.tools import PassengerContext, ToolRegistry
 from gateway.services.info import SourceCatalog
 
 MAX_MESSAGE_CHARS = 2000
+HISTORY_ROLES = {"user": "user", "human": "user", "assistant": "assistant", "bot": "assistant",
+                 "model": "assistant", "ai": "assistant"}
+
+
+def dialogue_history(raw: Any) -> list[dict[str, str]]:
+    """Normalise an explicit `history` from a request into chat turns.
+
+    Format: [{"role": "user"|"assistant", "text": "..."}]. `content` is accepted as an alias for
+    `text` and unknown roles are dropped, so a client that drifts from the format cannot break
+    the chat.
+    """
+    if not isinstance(raw, (list, tuple)):
+        return []
+    turns: list[dict[str, str]] = []
+    for item in raw[-MAX_HISTORY_TURNS:]:
+        if not isinstance(item, dict):
+            continue
+        role = HISTORY_ROLES.get(str(item.get("role", "")).strip().lower())
+        text = item.get("text") if isinstance(item.get("text"), str) else item.get("content")
+        text = text.strip()[:MAX_HISTORY_CHARS] if isinstance(text, str) else ""
+        if role and text:
+            turns.append({"role": role, "text": text})
+    return turns
 
 
 @dataclass
@@ -63,30 +93,40 @@ class ReplyParser:
 class ChatAgent:
     def __init__(self, llm: LLMClient, tools: ToolRegistry, sources: SourceCatalog,
                  clock: Callable[[], datetime], max_tool_calls: int = 4, total_timeout_s: float = 240.0,
-                 grounder: Grounder | None = None):
+                 grounder: Grounder | None = None, memory: ConversationMemory | None = None):
         self.llm, self.tools, self.sources, self.clock = llm, tools, sources, clock
         self.grounder = grounder
+        self.memory = memory if memory is not None else ConversationMemory()
         self.max_tool_calls, self.total_timeout_s = max_tool_calls, total_timeout_s
         self.system = SYSTEM_PROMPT + "\nTools:\n" + json.dumps(tools.schemas(), ensure_ascii=False)
 
-    async def handle(self, message: str, context: dict[str, Any] | None = None) -> dict[str, Any]:
+    async def handle(self, message: str, context: dict[str, Any] | None = None,
+                     history: Any = None) -> dict[str, Any]:
         message = message.strip()
         if not message or len(message) > MAX_MESSAGE_CHARS:
             raise AgentError("invalid_message", f"Message must contain 1..{MAX_MESSAGE_CHARS} characters")
         passenger = PassengerContext.model_validate(context or {})
+        key = conversation_key(context)
+        explicit = dialogue_history(history)
+        turns = explicit or self.memory.turns(key)
         try:
-            return await asyncio.wait_for(self._run(message, passenger), self.total_timeout_s)
+            envelope = await asyncio.wait_for(self._run(message, passenger, turns), self.total_timeout_s)
         except asyncio.TimeoutError:
             raise AgentError("agent_timeout", "The assistant took too long to answer") from None
+        if not explicit:
+            # Only the agent's own memory is updated, so a client cannot rewrite the history.
+            self.memory.remember(key, message, envelope["reply_text"])
+        return envelope
 
-    async def _prefetch(self, message: str, passenger: PassengerContext):
+    async def _prefetch(self, message: str, passenger: PassengerContext,
+                        history: list[dict[str, str]] | None = None):
         """Run the tool calls the question obviously needs, before asking the model."""
         shown: list[tuple[str, dict[str, Any]]] = []
         facts: list[dict[str, Any]] = []
         if self.grounder is None:
             return shown, facts
         flights: dict[str, dict[str, Any]] = {}
-        for call in self.grounder.plan(message, passenger):
+        for call in self.grounder.plan(message, passenger, history):
             arguments = dict(call.arguments)
             if "to_flight_gate" in arguments:
                 flight = flights.get(arguments.pop("to_flight_gate").lower())
@@ -106,8 +146,10 @@ class ChatAgent:
                 shown.append((call.name, result))
         return shown, facts
 
-    async def _run(self, message: str, passenger: PassengerContext) -> dict[str, Any]:
-        results, facts = await self._prefetch(message, passenger)
+    async def _run(self, message: str, passenger: PassengerContext,
+                   history: list[dict[str, str]] | None = None) -> dict[str, Any]:
+        history = history or []
+        results, facts = await self._prefetch(message, passenger, history)
         first: dict[str, Any] = {
             "now": self.clock().isoformat(timespec="minutes"),
             "passenger_context": passenger.model_dump(exclude_none=True),
@@ -115,7 +157,10 @@ class ChatAgent:
         }
         if facts:
             first["known_facts"] = facts
-        messages = [{"role": "user", "content": json.dumps(first, ensure_ascii=False)}]
+        if history:
+            first["conversation_so_far"] = "the turns before this message; use them for follow-ups"
+        messages = [{"role": turn["role"], "content": turn["text"]} for turn in history]
+        messages.append({"role": "user", "content": json.dumps(first, ensure_ascii=False)})
         for step in range(self.max_tool_calls + 1):
             reply = await self._next(messages)
             if isinstance(reply, FinalAnswer):
@@ -151,8 +196,11 @@ class ChatAgent:
         ok = [(name, r) for name, r in results if "error" not in r]
         routes = [r for name, r in ok if name == "get_route"]
         flights = [r for name, r in ok if name == "get_flight"]
+        boards = [r for name, r in ok if name == "search_flights"]
         flight = flights[-1]["flight"] if flights else None
         timing = flights[-1]["timing"] if flights else None
+        # The UI may render a short board from a search_flights answer; the field is additive.
+        board = boards[-1] if boards else None
         actions: list[dict[str, Any]] = []
         if flight:
             actions.append({"type": "show_flight", "flight_id": flight["flight_id"]})
@@ -167,9 +215,10 @@ class ChatAgent:
             "actions": actions,
             "routes": routes,
             "flight": flight,
+            "flights": board["flights"] if board else [],
             "tools_used": [name for name, _ in results],
             "errors": [r["error"] for _, r in results if "error" in r],
-            "demo_data": bool(flight),
+            "demo_data": bool(flight or board),
             "limit_reached": limit_reached,
             "model": self.llm.name,
         }

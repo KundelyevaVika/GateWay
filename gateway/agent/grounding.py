@@ -16,27 +16,52 @@ from gateway.services import InfoService
 
 # Words that show what a question is about (Russian stems, English, Slovak).
 FLIGHT_WORDS = ("рейс", "гейт", "выход", "посадк", "вылет", "задерж", "отмен", "мой самол",
-                "flight", "gate", "boarding", "delay", "cancel", "let ", "brána", "nástup")
+                "flight", "gate", "boarding", "delay", "cancel", "let ", "brána", "nástup",
+                "letu", "letí", "odlet", "prílet", "stav")
 WHERE_WORDS = ("где", "как пройти", "как дойти", "как найти", "ближайш", "дорог", "маршрут",
-               "where", "how do i get", "nearest", "route", "kde", "najbli")
+               "where", "how do i get", "nearest", "route", "kde", "najbli", "ako sa dostanem",
+               "как добраться", "как доехать", "подскаж")
+MOVEMENT_AID_WORDS = ("коляск", "wheelchair", "kočík", "kocik", "invalid", "imobil",
+                      "hendikep", "prm", "assistance", "asisten", "stroller", "pram")
 CATEGORY_WORDS: dict[str, tuple[str, ...]] = {
-    "pharmacy": ("аптек", "лекарств", "pharmacy", "medicine", "lekár"),
+    "pharmacy": ("аптек", "лекарств", "pharmacy", "lekár", "lekar", "medicín"),
     "cafe": ("кафе", "кофе", "поесть", "еда", "ресторан", "перекус", "cafe", "coffee", "food", "eat",
-             "restaurant", "kaviar", "jedlo"),
-    "toilet": ("туалет", "уборн", "toilet", "restroom", "wc", "záchod"),
+             "restaurant", "kaviar", "jedlo", "jedla", "najem", "jedenie", "občerstven", "reštaurác"),
+    "toilet": ("туалет", "уборн", "toilet", "restroom", "wc", "záchod", "toalet"),
     "atm": ("банкомат", "наличн", "atm", "cash", "bankomat"),
-    "exchange": ("обмен", "валют", "exchange", "currency", "zmeneň"),
-    "shop": ("магазин", "duty free", "сувенир", "shop", "obchod"),
-    "info": ("информац", "справочн", "information desk", "info desk"),
-    "taxi": ("такси", "taxi"),
-    "bus": ("автобус", "bus", "autobus"),
+    "exchange": ("обмен", "валют", "exchange", "currency", "zmeneň", "zmenár"),
+    "shop": ("магазин", "duty free", "сувенир", "shop", "obchod", "nákup"),
+    "info": ("информац", "справочн", "information desk", "info desk", "informác"),
+    "taxi": ("такси", "taxi", "taxík"),
+    "bus": ("автобус", "bus", "autobus", "mhd"),
     "baggage": ("багаж", "лент", "baggage", "luggage belt", "batožin"),
-    "lost_and_found": ("потерял", "потерян", "lost", "stratené"),
+    "lost_and_found": ("потерял", "потерян", "lost", "stratené", "stratil"),
     "smoking": ("покурить", "курить", "smok", "fajč"),
 }
 
+# Extra words per information topic. data/info.json has its own keywords; these cover the
+# words passengers actually use in the three demo languages (Slovak is often missing there).
+TOPIC_WORDS: dict[str, tuple[str, ...]] = {
+    "liquids": ("жидкост", "liquid", "100 ml", "tekutin", "liek", "voda", "water", "perfum", "parfum",
+                "крем", "шампун"),
+    "security": ("досмотр", "screening", "kontrol", "bezpečnostn", "рамк"),
+    "left_luggage": ("камера хранения", "камеру хранения", "left luggage", "luggage storage",
+                     "úschov", "uschov", "lockers", "odlož"),
+    "pharmacy": ("аптек", "pharmac", "lekáreň", "lekar"),
+    "money": ("банкомат", "atm", "обмен", "валют", "currency", "bankomat", "zmenár", "zmeneň"),
+    "reduced_mobility": ("коляск", "wheelchair", "kočík", "kocik", "invalid", "imobil", "prm",
+                         "hendikep", "asisten", "stroller"),
+    "flight_cancelled": ("отмен", "cancel", "zruš", "zrus", "refund", "vráten", "rebook", "возврат"),
+    "flight_delayed": ("задерж", "delay", "delayed", "meškan", "meskan", "zmeškan"),
+    "transport_city": ("автобус", "bus", "autobus", "такси", "taxi", "центр", "город", "доехать",
+                       "добрат", "как добраться", "city", "centre", "center", "downtown", "centra",
+                       "dostan", "mesto", "doprav", "vlak", "train"),
+    "airport_hours": ("часы работы", "во сколько", "открыт", "закрыт", "open", "hours", "otvoren",
+                      "zatvoren", "24/7"),
+}
+
 COUNTRY_WORDS: dict[str, tuple[str, ...]] = {
-    "France": ("франц", "france", "franc"), "Germany": ("герман", "germany", "nemeck"),
+    "France": ("франц", "france", "franc", "francúz"), "Germany": ("герман", "germany", "nemeck"),
     "Italy": ("итал", "italy", "talian"), "Spain": ("испан", "spain", "španiel"),
     "Greece": ("греци", "greece", "gréck"), "United Kingdom": ("великобритан", "англи", "uk ", "britain", "anglick"),
     "Poland": ("польш", "poland", "poľsk"), "Czech Republic": ("чехи", "czech", "česk"),
@@ -46,7 +71,7 @@ COUNTRY_WORDS: dict[str, tuple[str, ...]] = {
     "Belgium": ("бельги", "belgium", "belgick"), "Slovakia": ("словаки", "slovakia", "slovensk"),
     "Romania": ("румын", "romania", "rumun"), "Bulgaria": ("болгар", "bulgaria", "bulhar"),
     "United Arab Emirates": ("эмират", "оаэ", "emirates", "uae"), "Netherlands": ("нидерланд", "голланд", "netherlands", "holand"),
-    "Slovenia": ("словени", "slovenia", "slovinsk"), "Kosovo": ("косов", "kosovo"),
+    "Slovenia": ("словени", "slovenia", "slovinsk"), "Kosovo": ("косов", "kosovo", "pristin"),
 }
 
 CITY_WORDS: dict[str, tuple[str, ...]] = {
@@ -58,11 +83,30 @@ CITY_WORDS: dict[str, tuple[str, ...]] = {
     "Košice": ("кошиц", "kosice", "košic"), "Tel Aviv": ("тель-авив", "тель авив", "tel aviv"),
     "Istanbul": ("стамбул", "istanbul", "istanbul"), "Leipzig": ("лейпциг", "leipzig", "lipsk"),
     "Munich": ("мюнхен", "munich", "mníchov"), "Thessaloniki": ("салоник", "thessaloniki", "solún"),
+    "Bari": ("бари", "bari"), "Brescia": ("брешиа", "brescia"), "Palermo": ("палермо", "palermo"),
+    "Paphos": ("пафос", "paphos", "pafos"), "Nice": ("ницц", "nice"), "Sofia": ("софи", "sofia"),
+    "Zagreb": ("загреб", "zagreb"), "Pristina": ("приштин", "pristina", "prištin"),
+    "Manchester": ("манчестер", "manchester"), "Maastricht": ("маастрихт", "maastricht"),
+    "Poprad-Tatry": ("попрад", "poprad"), "Maribor": ("марибор", "maribor"), "Pula": ("пула", "pula"),
+    "Basel-Mulhouse": ("базель", "basel"), "Lamezia Terme": ("ламеция", "lamezia"),
+    "Brașov": ("брашов", "brasov"), "Abu Dhabi": ("абу-даби", "abu dhabi"),
 }
 
 
 def _has(text: str, words: tuple[str, ...]) -> bool:
     return any(w in text for w in words)
+
+
+FOLLOW_UP_STARTS = ("а ", "аесли", "и ", "или ", "ещё ", "еще ", "and ", "or ", "what about",
+                    "how about", "a ", "a čo", "a co", "čo tak", "co tak", "a keď", "a ked")
+
+
+def _is_follow_up(text: str) -> bool:
+    """Short or connective-led question that only makes sense with the previous turn."""
+    stripped = text.strip()
+    if stripped.startswith(FOLLOW_UP_STARTS):
+        return True
+    return len(stripped.split()) <= 3
 
 
 @dataclass
@@ -76,14 +120,29 @@ class Grounder:
     def __init__(self, tools: ToolRegistry, info: InfoService):
         self.tools, self.info = tools, info
 
-    def plan(self, message: str, ctx: PassengerContext) -> list[PlannedCall]:
+    def topics(self, text: str) -> list[str]:
+        """Info topics for a question: data/info.json keywords plus the extra word lists."""
+        found = [t.id for t in self.info.search(text)]
+        for topic, words in TOPIC_WORDS.items():
+            if topic not in found and _has(text, words):
+                found.append(topic)
+        return found
+
+    def plan(self, message: str, ctx: PassengerContext,
+             history: list[dict[str, str]] | None = None) -> list[PlannedCall]:
         text = f" {message.lower()} "
+        known = set(self.topics(text)) | {c for c, words in CATEGORY_WORDS.items() if _has(text, words)}
+        if history and not known and _is_follow_up(message):
+            # "А сколько ехать?" carries no subject of its own: keep the one from the last turn.
+            previous = " ".join(t["text"] for t in history if t["role"] == "user")[-400:].lower()
+            if previous:
+                text = f" {previous} {text} "
         about_flight = _has(text, FLIGHT_WORDS)
         asks_where = _has(text, WHERE_WORDS)
         knows_location = bool(ctx.location_place_id or (ctx.floor_id and ctx.x is not None))
         calls: list[PlannedCall] = []
 
-        kind = "arrival" if _has(text, ("прилет", "прилёт", "arriv", "откуда")) else "departure"
+        kind = "arrival" if _has(text, ("прилет", "прилёт", "arriv", "откуда", "prílet", "prilet")) else "departure"
         city = next((c for c, words in CITY_WORDS.items() if _has(text, words)), None)
         country = None if city else next((c for c, words in COUNTRY_WORDS.items() if _has(text, words)), None)
         if city or country:
@@ -97,9 +156,10 @@ class Grounder:
             # The selected flight is always useful context; show its card only if asked about.
             calls.append(PlannedCall("get_flight", {"flight_id": flight_id}, show_in_ui=about_flight))
 
-        for topic in self.info.search(text)[:2]:
-            calls.append(PlannedCall("get_info", {"topic": topic.id}))
-        if ctx.wheelchair and about_flight and not any(c.arguments.get("topic") == "reduced_mobility" for c in calls):
+        for topic in self.topics(text)[:2]:
+            calls.append(PlannedCall("get_info", {"topic": topic}))
+        needs_assistance = ctx.wheelchair or _has(text, MOVEMENT_AID_WORDS)
+        if needs_assistance and not any(c.arguments.get("topic") == "reduced_mobility" for c in calls):
             calls.append(PlannedCall("get_info", {"topic": "reduced_mobility"}))
 
         for category, words in CATEGORY_WORDS.items():
