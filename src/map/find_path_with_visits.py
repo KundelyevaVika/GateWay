@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import heapq
+import math
 
 def find_route(graph: Dict[str, Any], start_id: str, end_id: str) -> Dict[str, Any]:
     """Compute a shortest path between two node IDs using Dijkstra.
@@ -102,8 +103,12 @@ def find_route(graph: Dict[str, Any], start_id: str, end_id: str) -> Dict[str, A
 
 
 # ---------------------------------------------------------------------------
-# Resolve the places data file relative to the project structure
+# Resolve the places and graph data files relative to the project structure
 DATA_FILE = Path(__file__).resolve().parents[1] / "data" / "maps" / "places.json"
+GRAPH_FILE = Path(__file__).resolve().parents[1] / "data" / "maps" / "graph.json"
+# Load graph once at import time
+with GRAPH_FILE.open("r", encoding="utf-8") as _gf:
+    GRAPH_DATA = json.load(_gf)
 
 
 def load_places() -> List[Dict[str, Any]]:
@@ -111,6 +116,28 @@ def load_places() -> List[Dict[str, Any]]:
     with DATA_FILE.open("r", encoding="utf-8") as f:
         data = json.load(f)
     return data.get("places", [])
+
+def _find_nearest_junction(graph: Dict[str, Any], x: float, y: float) -> str:
+    """Return the ID of the junction node whose (x, y) coordinates are closest
+    to the supplied point. Uses Euclidean distance. Raises ``RuntimeError`` if
+    no junction nodes are present.
+    """
+    nearest_id: str | None = None
+    nearest_dist = math.inf
+    for node in graph.get("nodes", []):
+        if node.get("kind") != "junction":
+            continue
+        nx = node.get("x")
+        ny = node.get("y")
+        if nx is None or ny is None:
+            continue
+        dist = math.hypot(nx - x, ny - y)
+        if dist < nearest_dist:
+            nearest_dist = dist
+            nearest_id = node.get("id")
+    if nearest_id is None:
+        raise RuntimeError("No junction nodes found in graph data")
+    return nearest_id
 
 
 def build_category_index(places: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
@@ -182,38 +209,68 @@ def concatenate_routes(base: Dict[str, Any], segment: Dict[str, Any]) -> Dict[st
     return base
 
 
-def find_route_visiting_categories(
-    graph: Dict[str, Any],
-    start_id: str,
-    end_id: str,
-    category_codes: List[str],
-) -> Dict[str, Any]:
-    """Return a route that visits one place of each supplied category code.
+# ---------------------------------------------------------------------------
+# Public API
+# ---------------------------------------------------------------------------
 
-    The order of visitation follows the order of ``category_codes``.
-    The returned structure mirrors ``find_route`` and includes an extra
-    field ``visited_places`` – a list of the place IDs that were selected.
+def find_path(
+    start_x: float,
+    start_y: float,
+    destination_place_id: str,
+    category_codes: List[str],
+) -> List[Dict[str, Any]]:
+    """Find a path starting from a pixel coordinate (`start_x`, `start_y`),
+    optionally visiting places of the requested ``category_codes`` (in the given
+    order), and ending at the entrance node of ``destination_place_id``.
+
+    The ``start_x`` and ``start_y`` values are pixel coordinates in the same
+    coordinate system as the nodes defined in ``graph.json``. The function first
+    finds the nearest junction node to these pixel coordinates and uses it as the
+    start of the routing algorithm.
+
+    Returns a list of simplified junction dictionaries containing only the
+    ``floor_id``, ``x`` and ``y`` pixel coordinates for each junction traversed.
     """
+    """Find a path that starts at a junction, optionally visits places of the
+    requested ``category_codes`` (in the given order), and ends at the entrance
+    node of ``destination_place_id``.
+
+    Returns a list of *junction* node dictionaries (as they appear in
+    ``graph.json``) in the order they are traversed.
+    If ``category_codes`` is empty the function simply returns the shortest
+    path between ``start_junction_id`` and the destination entrance.
+    """
+    # Load static data once per module import
+    graph = GRAPH_DATA
+    # Find the nearest junction to the supplied (x, y) start coordinates
+    start_junction_id = _find_nearest_junction(graph, start_x, start_y)
     places = load_places()
+    place_by_id = {p["id"]: p for p in places}
+    dest_place = place_by_id.get(destination_place_id)
+    if not dest_place:
+        raise ValueError(f"Destination place ID {destination_place_id!r} not found")
+    dest_entrance = dest_place.get("entrance_node_id")
+    if not dest_entrance:
+        raise RuntimeError(f"Destination place {destination_place_id} has no entrance node")
+
+    # Build a quick index of category_code → places
     cat_index = build_category_index(places)
 
-    # Initialise the overall route with a trivial start segment (zero cost)
+    # Helper to accumulate the overall route (same structure used internally)
     overall: Dict[str, Any] = {
         "status": "ok",
         "profile": "verified",
-        "node_ids": [start_id],
+        "node_ids": [start_junction_id],
         "edge_ids": [],
-        "nodes": [],  # will be filled later
+        "nodes": [],
         "coordinates": [],
         "cost": 0.0,
         "cost_unit": graph.get("cost_unit"),
-        "distance_m": None,
-        "duration_s": None,
-        "warning": None,
         "visited_places": [],
     }
 
-    current_node = start_id
+    current_node = start_junction_id
+    # Visit categories in order, if any
     for code in category_codes:
         candidates = cat_index.get(code)
         if not candidates:
@@ -223,12 +280,25 @@ def find_route_visiting_categories(
         overall["visited_places"].append(place["id"])
         current_node = place["entrance_node_id"]
 
-    # Final segment to the destination
-    final_segment = find_route(graph, current_node, end_id)
+    # Final leg to the destination entrance
+    final_segment = find_route(graph, current_node, dest_entrance)
     if final_segment.get("status") != "ok":
-        raise RuntimeError("Cannot reach end point from last visited place")
+        raise RuntimeError("Cannot reach the destination place from the last visited node")
     overall = concatenate_routes(overall, final_segment)
-    return overall
+
+    # Convert node IDs to simplified junction info (floor_id, x, y)
+    node_lookup = {n["id"]: n for n in graph.get("nodes", [])}
+    junction_path = []
+    for nid in overall["node_ids"]:
+        node = node_lookup.get(nid)
+        if node and node.get("kind") == "junction":
+            # Extract only the required fields
+            junction_path.append({
+                "floor_id": node.get("floor_id"),
+                "x": node.get("x"),
+                "y": node.get("y"),
+            })
+    return junction_path
 
 
 # ---------------------------------------------------------------------------
@@ -237,19 +307,26 @@ def find_route_visiting_categories(
 if __name__ == "__main__":
     import sys
 
-    if len(sys.argv) < 5:
+    # Expected usage: python find_path_with_visits.py <start_x> <start_y> <destination_place_id> [<cat_code1> <cat_code2> ...]
+    if len(sys.argv) < 4:
         print(
-            "Usage: python find_route_with_visits.py <graph.json> <start_node> <end_node> <cat_code1> [<cat_code2> ...]"
+            "Usage: python find_path_with_visits.py <start_x> <start_y> <destination_place_id> [<cat_code1> <cat_code2> ...]"
         )
         sys.exit(1)
 
-    graph_path = sys.argv[1]
-    start_node = sys.argv[2]
-    end_node = sys.argv[3]
+    try:
+        start_x = float(sys.argv[1])
+        start_y = float(sys.argv[2])
+    except ValueError:
+        print("Error: start_x and start_y must be numeric coordinates.")
+        sys.exit(1)
+    destination_place_id = sys.argv[3]
     cat_codes = sys.argv[4:]
 
-    with open(graph_path, "r", encoding="utf-8") as f:
-        graph_data = json.load(f)
-
-    result = find_route_visiting_categories(graph_data, start_node, end_node, cat_codes)
-    print(json.dumps(result, indent=2, ensure_ascii=False))
+    try:
+        path_junctions = find_path(start_x, start_y, destination_place_id, cat_codes)
+        # Output the list of junction nodes as JSON for easy consumption
+        print(json.dumps(path_junctions, indent=2, ensure_ascii=False))
+    except Exception as e:
+        print(f"Error: {e}")
+        sys.exit(1)
