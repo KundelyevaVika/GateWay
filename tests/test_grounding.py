@@ -6,17 +6,25 @@ from gateway.agent.grounding import Grounder
 from tests.conftest import ScriptedLLM
 
 
-def ask(container, question, context):
+def ask(container, question, context=None, history=None):
     llm = ScriptedLLM(['{"type":"final","answer":"ok"}'])
     agent = ChatAgent(llm, container.tools, container.sources, container.now,
                       grounder=Grounder(container.tools, container.info))
-    reply = asyncio.run(agent.handle(question, context))
-    facts = json.loads(llm.calls[0][0]["content"]).get("known_facts", [])
+    reply = asyncio.run(agent.handle(question, context or {}, history))
+    first = llm.calls[0][-1]
+    facts = json.loads(first["content"]).get("known_facts", [])
     return reply, {(f["tool"], json.dumps(f["arguments"], sort_keys=True)) for f in facts}, facts
 
 
+def topics(calls):
+    return {json.loads(a)["topic"] for t, a in calls if t == "get_info"}
+
+
 def upcoming_departure(container):
-    return next(f for f in container.flights.search(type="departure") if f.status in ("on_time", "delayed"))
+    """Status-agnostic: the sample board is shifted to today, so 'on_time' can be empty late.
+    Cancelled flights are skipped because they have no usable gate."""
+    return next(f for f in container.flights.search(type="departure")
+                if f.status not in ("departed", "gate_closed", "cancelled"))
 
 
 def test_selected_flight_and_gate_route_are_prefetched(container):
@@ -53,3 +61,53 @@ def test_model_sees_compact_flight(container):
     _, _, facts = ask(container, "status?", {"flight_id": flight.flight_id})
     seen = facts[0]["result"]
     assert seen["gate"] == flight.gate and "simulated_fields" not in seen and "demo_fields" in seen
+
+
+# ---------------------------------------------------------------- demo questions (RU / EN / SK)
+def test_slovak_toilets_and_cafe_are_found(container):
+    _, calls, _ = ask(container, "Kde sú toalety?")
+    assert ("find_places", json.dumps({"category": "toilet"})) in calls
+    _, calls, _ = ask(container, "Kde sa najem?")
+    assert ("find_places", json.dumps({"category": "cafe"})) in calls
+
+
+def test_slovak_cancellation_with_stroller_gets_rules_and_assistance(container):
+    _, calls, _ = ask(container, "Let zrušili, čo mám robiť? Cestujem s kočíkom.")
+    assert {"flight_cancelled", "reduced_mobility"} <= topics(calls)
+
+
+def test_stroller_in_english_also_gets_assistance_info(container):
+    _, calls, _ = ask(container, "My flight is cancelled and I travel with a stroller")
+    assert {"flight_cancelled", "reduced_mobility"} <= topics(calls)
+
+
+def test_transport_to_the_city_in_all_three_languages(container):
+    for question in ("Как добраться до города?", "How do I get to the city centre?",
+                     "Ako sa dostanem do centra?"):
+        _, calls, _ = ask(container, question)
+        assert "transport_city" in topics(calls), question
+
+
+def test_liquids_question_in_slovak_reaches_the_rule(container):
+    _, calls, _ = ask(container, "Môžem si vziať lieky?")
+    assert "liquids" in topics(calls)
+
+
+def test_extra_vocabulary_finds_topics_and_cities(container):
+    _, calls, _ = ask(container, "Где камера хранения?")
+    assert "left_luggage" in topics(calls)
+    _, calls, _ = ask(container, "Какие рейсы в Ниццу?")
+    assert ("search_flights", json.dumps({"city": "Nice", "type": "departure"}, sort_keys=True)) in calls
+
+
+def test_follow_up_inherits_the_topic_from_history(container):
+    history = [{"role": "user", "text": "Как добраться до города?"},
+               {"role": "assistant", "text": "Автобус 61 или такси."}]
+    for question in ("А пешком?", "Сколько стоит?"):
+        _, calls, _ = ask(container, question, history=history)
+        assert "transport_city" in topics(calls), question
+
+
+def test_follow_up_without_history_finds_no_topic(container):
+    _, calls, _ = ask(container, "Сколько стоит?")
+    assert "transport_city" not in topics(calls)
