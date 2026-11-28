@@ -1,12 +1,17 @@
-# Default ignored files
-/shelf/
-/workspace.xml
-# Markdown personal settings
-/markdown.xml
-# Editor-based HTTP Client requests
-/httpRequests/
-# Ignored default folder with query files
-/queries/
-# Datasource local storage ignored files
-/dataSources/
-/dataSources.local.xml
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Secrets
+credentials.json
+.env
+
+# Generated at start-up / by `python -m gateway.ingest.updater`
+data/flights.json
+
+# IDE
+.idea/
+.vscode/

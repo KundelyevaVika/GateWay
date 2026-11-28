@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gateway — аэропорт Братиславы</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✈</text></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><span class="logo">✈</span> Gateway <small>BTS</small></div>
+    <button class="ctx-chip" id="needs-chip" title="Мне нужна помощь при передвижении">♿</button>
+  </header>
+
+  <!-- context bar: where am I, which flight -->
+  <div class="context">
+    <label class="ctx-field">📍
+      <select id="location-select" aria-label="Где я сейчас"></select>
+    </label>
+    <button class="ctx-flight" id="flight-chip">Выбрать рейс</button>
+  </div>
+
+  <main>
+    <!-- 1. Assistant -->
+    <section class="view active" id="view-chat">
+      <div class="chat" id="chat-log"></div>
+      <div class="suggestions" id="suggestions"></div>
+      <form class="composer" id="chat-form">
+        <input id="chat-input" autocomplete="off" placeholder="Спросите аэропорт…" maxlength="2000">
+        <button type="submit" aria-label="Отправить">➤</button>
+      </form>
+    </section>
+
+    <!-- 2. My flight -->
+    <section class="view" id="view-flight">
+      <div id="flight-card"></div>
+      <div class="picker" id="flight-picker">
+        <input id="flight-search" placeholder="Номер рейса или город, напр. RYR5889, Athens">
+        <div id="flight-results" class="list"></div>
+      </div>
+    </section>
+
+    <!-- 3. Map -->
+    <section class="view" id="view-map">
+      <div class="floor-tabs" id="floor-tabs"></div>
+      <div class="map-wrap" id="map-wrap">
+        <div class="map-canvas" id="map-canvas">
+          <img id="map-image" alt="План этажа">
+          <svg id="map-overlay" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+      <div class="map-tools">
+        <button id="zoom-out" aria-label="Уменьшить">−</button>
+        <button id="zoom-in" aria-label="Увеличить">+</button>
+        <button id="pick-here">📍 Я здесь</button>
+      </div>
+      <form class="route-form" id="route-form">
+        <label>Куда <select id="route-to"></select></label>
+        <div class="via">
+          <span>По пути:</span>
+          <label><input type="checkbox" value="cafe"> кафе</label>
+          <label><input type="checkbox" value="toilet"> туалет</label>
+          <label><input type="checkbox" value="atm"> банкомат</label>
+        </div>
+        <button type="submit" class="primary">Построить маршрут</button>
+      </form>
+      <div id="route-info"></div>
+    </section>
+
+    <!-- 4. Board -->
+    <section class="view" id="view-board">
+      <div class="seg">
+        <button data-type="departure" class="on">Вылет</button>
+        <button data-type="arrival">Прилёт</button>
+      </div>
+      <input id="board-search" placeholder="Поиск: рейс, город, авиакомпания">
+      <div id="board-list" class="list"></div>
+      <p class="fineprint" id="board-meta"></p>
+    </section>
+  </main>
+
+  <nav class="tabs">
+    <button data-view="chat" class="on"><span>💬</span>Помощник</button>
+    <button data-view="flight"><span>🎫</span>Мой рейс</button>
+    <button data-view="map"><span>🗺️</span>Карта</button>
+    <button data-view="board"><span>🛫</span>Табло</button>
+  </nav>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

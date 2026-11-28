@@ -1,0 +1,264 @@
+{
+  "schema_version": "1.0.0",
+  "checked": "2026-11-28",
+  "note": "Short summaries written by the team. Every topic links to the page it was checked against. Rules change: the assistant must give the link, not only the summary.",
+  "sources": [
+    {
+      "id": "bts-liquids",
+      "title": "Bratislava Airport: Liquids",
+      "url": "https://m.bts.aero/en/information/safety-regulations/liquids/",
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "bts-security-general",
+      "title": "Bratislava Airport: Safety regulations, general information",
+      "url": "https://www.bts.aero/en/information/safety-regulations/general-information/",
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "bts-at-airport",
+      "title": "Bratislava Airport: At the airport",
+      "url": "https://www.bts.aero/en/information/practical-information/at-the-airport/",
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "bts-faq",
+      "title": "Bratislava Airport: FAQ",
+      "url": "https://www.bts.aero/en/information/faq/",
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "bts-assistance",
+      "title": "Bratislava Airport: Assistance services",
+      "url": "https://www.bts.aero/en/services/assistance-services/",
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "bts-prm",
+      "title": "Bratislava Airport: Reduced-mobility passengers",
+      "url": "https://www.bts.aero/en/information/practical-information/reduced-mobility-passengers/",
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "bts-transport-from",
+      "title": "Bratislava Airport: Transport from the airport",
+      "url": "https://www.bts.aero/en/parking-and-transport/transport-from-the-airport/",
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "bts-direct-bus",
+      "title": "Bratislava Airport: Direct bus connections",
+      "url": "https://www.bts.aero/en/services/direct-bus-connections-to-bratislava-airport-bts/",
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "imhd-61",
+      "title": "imhd.sk: Commuting to the airport",
+      "url": "https://imhd.sk/ba/doc/en/18932/18932",
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "bts-before-vacation",
+      "title": "Bratislava Airport: What to look out for before leaving for vacation",
+      "url": "https://www.bts.aero/en/airport/press/latest-news/what-to-look-out-for-before-leaving-for-vacation/",
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "eu-air-rights",
+      "title": "Your Europe: Air passenger rights FAQ",
+      "url": "https://europa.eu/youreurope/citizens/travel/passenger-rights/air/faq/index_en.htm",
+      "checked": "2026-11-28"
+    },
+    {
+      "id": "bts-hours",
+      "title": "Bratislava Airport: Airport opening hours",
+      "url": "https://www.bts.aero/en/b2b/slot-coordination/contact-details/",
+      "checked": "2026-11-28"
+    }
+  ],
+  "topics": [
+    {
+      "id": "liquids",
+      "title": "Liquids in hand baggage",
+      "keywords": [
+        "liquid",
+        "liquids",
+        "100 ml",
+        "gel",
+        "cream",
+        "perfume",
+        "drink",
+        "water",
+        "жидкост",
+        "tekutin",
+        "вод",
+        "напит",
+        "шампун",
+        "крем",
+        "пронести",
+        "voda"
+      ],
+      "text": "Liquids, gels and aerosols in hand baggage must be in containers of at most 100 ml each, all packed in one transparent resealable bag of up to 1 litre. The size of the container counts, not how much is left in it. Take the bag out and put it in a tray at security. Medicines and baby food needed during the flight are exceptions. Larger liquids go in checked baggage.",
+      "source_ids": [
+        "bts-liquids",
+        "bts-security-general"
+      ]
+    },
+    {
+      "id": "security",
+      "title": "Security control",
+      "keywords": [
+        "security",
+        "screening",
+        "laptop",
+        "belt",
+        "досмотр",
+        "kontrola",
+        "рамк",
+        "ноутбук"
+      ],
+      "text": "Security control is on the 2nd floor of the Departures terminal, reached by escalators in the central part of the building. Passengers with only hand baggage and a boarding pass can go straight there. At screening: put liquids and laptops in separate trays, take off coats, belt and watch, and empty pockets of metal items. The airport recommends arriving at least 2 hours before departure.",
+      "source_ids": [
+        "bts-at-airport",
+        "bts-faq",
+        "bts-before-vacation"
+      ]
+    },
+    {
+      "id": "left_luggage",
+      "title": "Left luggage",
+      "keywords": [
+        "left luggage",
+        "luggage storage",
+        "store bags",
+        "lockers",
+        "камера хранения",
+        "úschovňa"
+      ],
+      "text": "The official airport FAQ says there is no left-luggage office (baggage storage room) at the airport.",
+      "source_ids": [
+        "bts-faq"
+      ]
+    },
+    {
+      "id": "pharmacy",
+      "title": "Pharmacy",
+      "keywords": [
+        "pharmacy",
+        "medicine",
+        "drugstore",
+        "аптек",
+        "lekáreň"
+      ],
+      "text": "The official airport FAQ says there is no pharmacy at the airport. The 2018 terminal map used by this app still shows a pharmacy icon on the departures floor, so treat that icon as outdated.",
+      "source_ids": [
+        "bts-faq"
+      ]
+    },
+    {
+      "id": "money",
+      "title": "Exchange office and ATMs",
+      "keywords": [
+        "exchange",
+        "currency",
+        "atm",
+        "cash",
+        "обмен",
+        "банкомат"
+      ],
+      "text": "The official airport FAQ says there is no currency exchange office at the airport. Several ATMs are available (UniCredit, VÚB and Euronet).",
+      "source_ids": [
+        "bts-faq"
+      ]
+    },
+    {
+      "id": "reduced_mobility",
+      "title": "Assistance for passengers with reduced mobility",
+      "keywords": [
+        "wheelchair",
+        "reduced mobility",
+        "prm",
+        "disability",
+        "assistance",
+        "коляск",
+        "инвалид",
+        "imobil"
+      ],
+      "text": "Passengers with reduced mobility get free assistance at the airport under EU Regulation 1107/2006. Request it at least 48 hours before departure through the airline or travel agent you booked with. At the airport, go to the assistance contact point at the entrance to the Departures terminal (marked with a pictogram) and call the assistance centre with the phone or call button there. All terminals are wheelchair accessible.",
+      "source_ids": [
+        "bts-assistance",
+        "bts-prm"
+      ]
+    },
+    {
+      "id": "flight_cancelled",
+      "title": "If your flight is cancelled",
+      "keywords": [
+        "cancel",
+        "cancelled",
+        "cancellation",
+        "refund",
+        "rebook",
+        "отмен",
+        "zrušen"
+      ],
+      "text": "Under EU rules you can choose a refund of the unused part of the ticket or re-routing at the earliest opportunity. If you wait at the airport for re-routing, the airline must offer meals and refreshments in proportion to the wait and two calls or messages, plus a hotel if you are re-routed to the next day. Compensation may be due if you were told less than 14 days before departure, unless the airline proves extraordinary circumstances. Ask your airline's desk or check-in staff; the airport cannot rebook you.",
+      "source_ids": [
+        "eu-air-rights"
+      ]
+    },
+    {
+      "id": "flight_delayed",
+      "title": "If your flight is delayed",
+      "keywords": [
+        "delay",
+        "delayed",
+        "late",
+        "задерж",
+        "meškanie"
+      ],
+      "text": "If your flight is delayed by 2 hours or more at departure, the airline must offer meals and refreshments and, if needed, accommodation. You may be entitled to compensation if you reach your final destination 3 or more hours late, unless the delay was caused by extraordinary circumstances. Keep receipts and contact your airline.",
+      "source_ids": [
+        "eu-air-rights"
+      ]
+    },
+    {
+      "id": "transport_city",
+      "title": "Getting to the city centre",
+      "keywords": [
+        "bus",
+        "61",
+        "city",
+        "centre",
+        "center",
+        "taxi",
+        "train station",
+        "transport",
+        "автобус",
+        "центр",
+        "такси"
+      ],
+      "text": "City bus 61 connects the airport with the Main Railway Station (Hlavná stanica); night bus N61 runs at night. Between the airport and the railway station on route 61 without transfers, a 30-minute ticket is enough. Slovak Lines also runs direct buses to Nivy Bus Station (about 15 minutes, up to 14 a day) and to Vienna (about 70 minutes); buy those tickets online.",
+      "source_ids": [
+        "bts-transport-from",
+        "imhd-61",
+        "bts-direct-bus"
+      ]
+    },
+    {
+      "id": "airport_hours",
+      "title": "Airport opening hours",
+      "keywords": [
+        "open",
+        "hours",
+        "24/7",
+        "night",
+        "часы работы"
+      ],
+      "text": "Bratislava Airport is open 24/7 all year round. Individual shops and cafes have their own hours, which this app does not have yet.",
+      "source_ids": [
+        "bts-hours"
+      ]
+    }
+  ]
+}
