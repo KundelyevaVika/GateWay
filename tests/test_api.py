@@ -1,11 +1,20 @@
 from fastapi.testclient import TestClient
 
-from gateway.agent import OllamaClient
+from gateway.agent.llm import AgentError, LLMClient
 from gateway.api.app import create_app
 
 
+class OfflineLLM(LLMClient):
+    """Behaves like a model server that is not running. A real closed port is not used:
+    on Windows connecting to one takes ~2 s and ends as a timeout (504), not "unavailable"."""
+    name = "offline"
+
+    async def complete(self, system, messages):
+        raise AgentError("llm_unavailable", "Cannot reach Ollama: is it running?")
+
+
 def client_for(settings, llm=None):
-    app = create_app(settings, llm=llm or OllamaClient("http://127.0.0.1:9", "llama3.2", timeout_s=2))
+    app = create_app(settings, llm=llm or OfflineLLM())
     app.state.container.flight_updater.update("sample")
     return TestClient(app)
 
