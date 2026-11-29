@@ -14,82 +14,77 @@ from typing import Any
 from gateway.agent.tools import PassengerContext, ToolRegistry
 from gateway.services import InfoService
 
-# Words that show what a question is about (Russian stems, English, Slovak).
-FLIGHT_WORDS = ("рейс", "гейт", "выход", "посадк", "вылет", "задерж", "отмен", "мой самол",
-                "flight", "gate", "boarding", "delay", "cancel", "let ", "brána", "nástup",
-                "letu", "letí", "odlet", "prílet", "stav")
-WHERE_WORDS = ("где", "как пройти", "как дойти", "как найти", "ближайш", "дорог", "маршрут",
-               "where", "how do i get", "nearest", "route", "kde", "najbli", "ako sa dostanem",
-               "как добраться", "как доехать", "подскаж")
-MOVEMENT_AID_WORDS = ("коляск", "wheelchair", "kočík", "kocik", "invalid", "imobil",
-                      "hendikep", "prm", "assistance", "asisten", "stroller", "pram")
+# Words that show what a question is about (English and Slovak; Slovak also without diacritics).
+FLIGHT_WORDS = ("flight", "gate", "boarding", "delay", "cancel", "let ", "brána", "nástup",
+                "letu", "letí", "odlet", "prílet", "stav", "východ", "nástupn", "meškan", "zrušen", "môj let")
+WHERE_WORDS = ("where", "how do i get", "nearest", "route", "kde", "najbli", "ako sa dostanem", "ako sa dostať", "ako nájdem", "kde nájdem", "trasa", "cesta k")
+MOVEMENT_AID_WORDS = ("wheelchair", "kočík", "kocik", "invalid", "imobil",
+                      "hendikep", "prm", "assistance", "asisten", "stroller", "pram", "vozík", "vozik", "barl", "nevidiac")
 CATEGORY_WORDS: dict[str, tuple[str, ...]] = {
-    "pharmacy": ("аптек", "лекарств", "pharmacy", "lekár", "lekar", "medicín"),
-    "cafe": ("кафе", "кофе", "поесть", "еда", "ресторан", "перекус", "cafe", "coffee", "food", "eat",
+    "pharmacy": ("pharmacy", "lekár", "lekar", "medicín", "lieky", "liek "),
+    "cafe": ("cafe", "coffee", "food", "eat",
              "restaurant", "kaviar", "jedlo", "jedla", "najem", "jedenie", "občerstven", "reštaurác"),
-    "toilet": ("туалет", "уборн", "toilet", "restroom", "wc", "záchod", "toalet"),
-    "atm": ("банкомат", "наличн", "atm", "cash", "bankomat"),
-    "exchange": ("обмен", "валют", "exchange", "currency", "zmeneň", "zmenár"),
-    "shop": ("магазин", "duty free", "сувенир", "shop", "obchod", "nákup"),
-    "info": ("информац", "справочн", "information desk", "info desk", "informác"),
-    "taxi": ("такси", "taxi", "taxík"),
-    "bus": ("автобус", "bus", "autobus", "mhd"),
-    "baggage": ("багаж", "лент", "baggage", "luggage belt", "batožin"),
-    "lost_and_found": ("потерял", "потерян", "lost", "stratené", "stratil"),
-    "smoking": ("покурить", "курить", "smok", "fajč"),
+    "toilet": ("toilet", "restroom", "wc", "záchod", "toalet", "toaleta"),
+    "atm": ("atm", "cash", "bankomat"),
+    "exchange": ("exchange", "currency", "zmeneň", "zmenár"),
+    "shop": ("duty free", "shop", "obchod", "nákup", "suvenír", "suvenir", "potraviny"),
+    "info": ("information desk", "info desk", "informác"),
+    "taxi": ("taxi", "taxík"),
+    "bus": ("bus", "autobus", "mhd"),
+    "baggage": ("baggage", "luggage belt", "batožin", "kufor", "kufre"),
+    "lost_and_found": ("lost", "stratené", "stratil", "stratila", "nájden"),
+    "smoking": ("smok", "fajč"),
 }
 
 # Extra words per information topic. data/info.json has its own keywords; these cover the
-# words passengers actually use in the three demo languages (Slovak is often missing there).
+# words passengers actually use in the two demo languages (Slovak is often missing there).
 TOPIC_WORDS: dict[str, tuple[str, ...]] = {
-    "liquids": ("жидкост", "liquid", "100 ml", "tekutin", "liek", "voda", "water", "perfum", "parfum",
-                "крем", "шампун"),
-    "security": ("досмотр", "screening", "kontrol", "bezpečnostn", "рамк"),
-    "left_luggage": ("камера хранения", "камеру хранения", "left luggage", "luggage storage",
+    "liquids": ("liquid", "100 ml", "tekutin", "liek", "voda", "water", "perfum", "parfum", "krém", "šampón", "sampon", "nápoj"),
+    "security": ("screening", "kontrol", "bezpečnostn", "kontrola", "rám"),
+    "left_luggage": ("left luggage", "luggage storage",
                      "úschov", "uschov", "lockers", "odlož"),
-    "pharmacy": ("аптек", "pharmac", "lekáreň", "lekar"),
-    "money": ("банкомат", "atm", "обмен", "валют", "currency", "bankomat", "zmenár", "zmeneň"),
-    "reduced_mobility": ("коляск", "wheelchair", "kočík", "kocik", "invalid", "imobil", "prm",
-                         "hendikep", "asisten", "stroller"),
-    "flight_cancelled": ("отмен", "cancel", "zruš", "zrus", "refund", "vráten", "rebook", "возврат"),
-    "flight_delayed": ("задерж", "delay", "delayed", "meškan", "meskan", "zmeškan"),
-    "transport_city": ("автобус", "bus", "autobus", "такси", "taxi", "центр", "город", "доехать",
-                       "добрат", "как добраться", "city", "centre", "center", "downtown", "centra",
-                       "dostan", "mesto", "doprav", "vlak", "train"),
-    "airport_hours": ("часы работы", "во сколько", "открыт", "закрыт", "open", "hours", "otvoren",
-                      "zatvoren", "24/7"),
+    "pharmacy": ("pharmac", "lekáreň", "lekar"),
+    "money": ("atm", "currency", "bankomat", "zmenár", "zmeneň"),
+    "reduced_mobility": ("wheelchair", "kočík", "kocik", "invalid", "imobil", "prm",
+                         "hendikep", "asisten", "stroller", "vozík", "vozik"),
+    "flight_cancelled": ("cancel", "zruš", "zrus", "refund", "vráten", "rebook"),
+    "flight_delayed": ("delay", "delayed", "meškan", "meskan", "zmeškan"),
+    "transport_city": ("bus", "autobus", "taxi", "city", "centre", "center", "downtown", "centra",
+                       "dostan", "mesto", "doprav", "vlak", "train", "do mesta", "centrum", "stanic"),
+    "airport_hours": ("open", "hours", "otvoren",
+                      "zatvoren", "24/7", "otváracie", "kedy otvár", "nonstop"),
 }
 
 COUNTRY_WORDS: dict[str, tuple[str, ...]] = {
-    "France": ("франц", "france", "franc", "francúz"), "Germany": ("герман", "germany", "nemeck"),
-    "Italy": ("итал", "italy", "talian"), "Spain": ("испан", "spain", "španiel"),
-    "Greece": ("греци", "greece", "gréck"), "United Kingdom": ("великобритан", "англи", "uk ", "britain", "anglick"),
-    "Poland": ("польш", "poland", "poľsk"), "Czech Republic": ("чехи", "czech", "česk"),
-    "Croatia": ("хорват", "croatia", "chorvát"), "Israel": ("израил", "israel", "izrael"),
-    "Turkey": ("турци", "turkey", "turec"), "Cyprus": ("кипр", "cyprus", "cyper"), "Malta": ("мальт", "malta"),
-    "Ireland": ("ирланд", "ireland", "írsk"), "Norway": ("норвег", "norway", "nórsk"),
-    "Belgium": ("бельги", "belgium", "belgick"), "Slovakia": ("словаки", "slovakia", "slovensk"),
-    "Romania": ("румын", "romania", "rumun"), "Bulgaria": ("болгар", "bulgaria", "bulhar"),
-    "United Arab Emirates": ("эмират", "оаэ", "emirates", "uae"), "Netherlands": ("нидерланд", "голланд", "netherlands", "holand"),
-    "Slovenia": ("словени", "slovenia", "slovinsk"), "Kosovo": ("косов", "kosovo", "pristin"),
+    "France": ("france", "franc", "francúz"), "Germany": ("germany", "nemeck"),
+    "Italy": ("italy", "talian"), "Spain": ("spain", "španiel"),
+    "Greece": ("greece", "gréck"), "United Kingdom": ("uk ", "britain", "anglick"),
+    "Poland": ("poland", "poľsk"), "Czech Republic": ("czech", "česk"),
+    "Croatia": ("croatia", "chorvát"), "Israel": ("israel", "izrael"),
+    "Turkey": ("turkey", "turec"), "Cyprus": ("cyprus", "cyper"), "Malta": ("malta",),
+    "Ireland": ("ireland", "írsk"), "Norway": ("norway", "nórsk"),
+    "Belgium": ("belgium", "belgick"), "Slovakia": ("slovakia", "slovensk"),
+    "Romania": ("romania", "rumun"), "Bulgaria": ("bulgaria", "bulhar"),
+    "United Arab Emirates": ("emirates", "uae"), "Netherlands": ("netherlands", "holand"),
+    "Slovenia": ("slovenia", "slovinsk"), "Kosovo": ("kosovo", "pristin"),
 }
 
 CITY_WORDS: dict[str, tuple[str, ...]] = {
-    "London": ("лондон", "london", "londýn"), "Rome": ("рим", "rome", "rím"), "Milan": ("милан", "milan"),
-    "Barcelona": ("барселон", "barcelona"), "Athens": ("афин", "athens", "atény"), "Prague": ("праг", "prague", "praha"),
-    "Dublin": ("дублин", "dublin"), "Madrid": ("мадрид", "madrid"), "Paris": ("париж", "paris", "paríž"),
-    "Brussels": ("брюссел", "brussels", "brusel"), "Warsaw": ("варшав", "warsaw", "varšav"),
-    "Alicante": ("аликанте", "alicante"), "Málaga": ("малаг", "malaga", "málag"), "Oslo": ("осло", "oslo"),
-    "Košice": ("кошиц", "kosice", "košic"), "Tel Aviv": ("тель-авив", "тель авив", "tel aviv"),
-    "Istanbul": ("стамбул", "istanbul", "istanbul"), "Leipzig": ("лейпциг", "leipzig", "lipsk"),
-    "Munich": ("мюнхен", "munich", "mníchov"), "Thessaloniki": ("салоник", "thessaloniki", "solún"),
-    "Bari": ("бари", "bari"), "Brescia": ("брешиа", "brescia"), "Palermo": ("палермо", "palermo"),
-    "Paphos": ("пафос", "paphos", "pafos"), "Nice": ("ницц", "nice"), "Sofia": ("софи", "sofia"),
-    "Zagreb": ("загреб", "zagreb"), "Pristina": ("приштин", "pristina", "prištin"),
-    "Manchester": ("манчестер", "manchester"), "Maastricht": ("маастрихт", "maastricht"),
-    "Poprad-Tatry": ("попрад", "poprad"), "Maribor": ("марибор", "maribor"), "Pula": ("пула", "pula"),
-    "Basel-Mulhouse": ("базель", "basel"), "Lamezia Terme": ("ламеция", "lamezia"),
-    "Brașov": ("брашов", "brasov"), "Abu Dhabi": ("абу-даби", "abu dhabi"),
+    "London": ("london", "londýn"), "Rome": ("rome", "rím"), "Milan": ("milan",),
+    "Barcelona": ("barcelona",), "Athens": ("athens", "atény"), "Prague": ("prague", "praha"),
+    "Dublin": ("dublin",), "Madrid": ("madrid",), "Paris": ("paris", "paríž"),
+    "Brussels": ("brussels", "brusel"), "Warsaw": ("warsaw", "varšav"),
+    "Alicante": ("alicante",), "Málaga": ("malaga", "málag"), "Oslo": ("oslo",),
+    "Košice": ("kosice", "košic"), "Tel Aviv": ("tel aviv",),
+    "Istanbul": ("istanbul", "istanbul"), "Leipzig": ("leipzig", "lipsk"),
+    "Munich": ("munich", "mníchov"), "Thessaloniki": ("thessaloniki", "solún"),
+    "Bari": ("bari",), "Brescia": ("brescia",), "Palermo": ("palermo",),
+    "Paphos": ("paphos", "pafos"), "Nice": ("nice",), "Sofia": ("sofia",),
+    "Zagreb": ("zagreb",), "Pristina": ("pristina", "prištin"),
+    "Manchester": ("manchester",), "Maastricht": ("maastricht",),
+    "Poprad-Tatry": ("poprad",), "Maribor": ("maribor",), "Pula": ("pula",),
+    "Basel-Mulhouse": ("basel",), "Lamezia Terme": ("lamezia",),
+    "Brașov": ("brasov",), "Abu Dhabi": ("abu dhabi",),
 }
 
 
@@ -97,7 +92,7 @@ def _has(text: str, words: tuple[str, ...]) -> bool:
     return any(w in text for w in words)
 
 
-FOLLOW_UP_STARTS = ("а ", "аесли", "и ", "или ", "ещё ", "еще ", "and ", "or ", "what about",
+FOLLOW_UP_STARTS = ("and ", "or ", "what about",
                     "how about", "a ", "a čo", "a co", "čo tak", "co tak", "a keď", "a ked")
 
 
@@ -133,7 +128,7 @@ class Grounder:
         text = f" {message.lower()} "
         known = set(self.topics(text)) | {c for c, words in CATEGORY_WORDS.items() if _has(text, words)}
         if history and not known and _is_follow_up(message):
-            # "А сколько ехать?" carries no subject of its own: keep the one from the last turn.
+            # "And how long is the ride?" carries no subject of its own: keep the one from the last turn.
             previous = " ".join(t["text"] for t in history if t["role"] == "user")[-400:].lower()
             if previous:
                 text = f" {previous} {text} "
@@ -142,7 +137,7 @@ class Grounder:
         knows_location = bool(ctx.location_place_id or (ctx.floor_id and ctx.x is not None))
         calls: list[PlannedCall] = []
 
-        kind = "arrival" if _has(text, ("прилет", "прилёт", "arriv", "откуда", "prílet", "prilet")) else "departure"
+        kind = "arrival" if _has(text, ("arriv", "prílet", "prilet")) else "departure"
         city = next((c for c, words in CITY_WORDS.items() if _has(text, words)), None)
         country = None if city else next((c for c, words in COUNTRY_WORDS.items() if _has(text, words)), None)
         if city or country:
@@ -169,6 +164,6 @@ class Grounder:
                     calls.append(PlannedCall("get_route", {"category": category}))
                 break
 
-        if flight_id and knows_location and _has(text, ("гейт", "выход", "gate", "brána", "как пройти", "дойти")):
+        if flight_id and knows_location and _has(text, ("gate", "brána", "východ", "ako sa dostanem", "how do i get")):
             calls.append(PlannedCall("get_route", {"to_flight_gate": flight_id}))
         return calls

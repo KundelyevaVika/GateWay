@@ -180,6 +180,12 @@ class FlightConverter:
                     "simulated_fields": list(SIMULATED), "icao24": movement.get("icao24"),
                     "other_airport_icao": other,
                 }
+                # When the plane is (or was) on the ground at the end of this flight. For a departure
+                # that is OpenSky's lastSeen near the destination; for an arrival, the landing here.
+                lands = movement.get("lastSeen") if kind == "departure" else movement[ts_field]
+                if lands is not None:
+                    landing = datetime.fromtimestamp(lands, tz=timezone.utc).astimezone(self.tz) + shift
+                    flight["arrives_at"] = (landing + timedelta(minutes=delay)).replace(second=0, microsecond=0).isoformat()
                 if kind == "departure":
                     pool = self.other_gates if schengen is False else self.schengen_gates
                     if pool:
