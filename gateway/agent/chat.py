@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import time
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ from gateway.agent.tools import CallHelpTool, GetFlightRulesTool, PassengerConte
 from gateway.services.info import SourceCatalog
 
 MAX_MESSAGE_CHARS = 2000
+log = logging.getLogger(__name__)
 ANNOUNCED_TTL_S = 30 * 60      # remember announced deadlines for as long as a chat lives
 HISTORY_ROLES = {"user": "user", "human": "user", "assistant": "assistant", "bot": "assistant",
                  "model": "assistant", "ai": "assistant"}
@@ -231,6 +233,11 @@ class ChatAgent:
                                               self.total_timeout_s)
         except asyncio.TimeoutError:
             raise AgentError("agent_timeout", "The assistant took too long to answer") from None
+        except AgentError:
+            raise
+        except Exception:  # noqa: BLE001 - the API maps AgentError, anything else is a bare 500
+            log.exception("Chat agent failed")
+            raise AgentError("agent_failed", "The assistant could not answer this message") from None
         self.announcements.mark(key, envelope.get("reminders"))
         if self.help_desk is not None and escalated:
             # One escalation per passenger: saying "you stopped answering" again and again
@@ -362,7 +369,10 @@ class ChatAgent:
                                       conversation=conversation)
             if step == self.max_tool_calls:
                 break
-            arguments = dict(reply.arguments)
+            # A small model sometimes sends a list or a string instead of an object. Passing that
+            # to dict() would crash the whole chat with a bare 500; an empty object instead lets
+            # the tool layer answer "invalid_arguments", which the model can recover from.
+            arguments = dict(reply.arguments) if isinstance(reply.arguments, dict) else {}
             if reply.name == "call_help" and "language" not in arguments:
                 # The model rarely passes the language; the passenger's own words already show it.
                 arguments["language"] = detect_language(message)

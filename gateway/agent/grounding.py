@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from gateway.agent.helpdesk import detect_request, lost_baggage
+from gateway.agent.helpdesk import detect_request, lost_baggage, mentions_baggage
 from gateway.agent.tools import PassengerContext, ToolRegistry
 from gateway.services import InfoService
 
@@ -157,7 +157,7 @@ class Grounder:
             return [PlannedCall("call_help", {"category": help_category, "note": message.strip()})]
 
         # "I lost my luggage" is not an emergency: the passenger goes to the Lost & Found counter.
-        if lost_baggage(text.lower()):
+        if lost_baggage(text.lower()) or mentions_baggage(text):
             calls.append(PlannedCall("find_places", {"category": "lost_and_found"}))
             if knows_location:
                 calls.append(PlannedCall("get_route", {"category": "lost_and_found"}))
