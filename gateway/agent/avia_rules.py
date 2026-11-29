@@ -178,7 +178,11 @@ def detect_language(text: str) -> str:
     if re.search(r"[а-яё]", lowered):
         return "ru"
     if re.search(r"[áäčďéíĺľňóôŕšťúýž]", lowered) or re.search(
-            r"\b(kde|kedy|kým|let|letu|odlet|brána|nástup|batožin|odbaven|registr|poschodie|som|sú|čo|ako|môžem)\b",
+            r"\b(kde|kedy|kým|let|letu|odlet|brána|nástup|batožin|odbaven|registr|poschodie|som|sú|čo|ako|môžem"
+            # Help and trouble, so an emergency is answered in the language it was reported in.
+            r"|pomoc|pomôž|pomôžte|pomoz|pomozte|zavolaj|zavolajte|volaj|volajte|privolaj"
+            r"|lekár|lekára|sestra|sestru|nevoľno|nevôľa|dieťa|dieťaťom|strati|stratil|stratila"
+            r"|invalidný|vozík|vozíku|zle|mdlo|bolí|bolia)\b",
             lowered):
         return "sk"
     return "en"

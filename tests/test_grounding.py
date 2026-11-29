@@ -251,3 +251,46 @@ def test_a_new_deadline_is_announced_even_after_an_earlier_one(container):
     assert "Онлайн-регистрация закрывается в 16:11" in reply["reply_text"]
     keys = agent.announcements.key_of(reply["reminders"])
     assert keys == ["RYR6524|online_checkin_closes|16:11"]
+
+
+# --------------------------------------------------- emergency help and lost baggage planning
+import pytest                                                      # noqa: E402
+
+
+@pytest.mark.parametrize("question,category", [
+    ("Я потерялся, позови на помощь", "lost"),
+    ("зови на помощь", "other"),
+    ("сос", "other"),
+    ("Потерялся ребёнок", "child"),
+    ("Мне плохо", "medical"),
+    ("Нужна коляска", "wheelchair"),
+    ("zavolajte pomoc", "other"),
+    ("dieťa sa stratilo", "child"),
+])
+def test_a_call_for_help_prefetches_only_the_ticket(container, question, category):
+    """'потерялся' also matches navigation words, so the help call must not drag a route in."""
+    _, calls, facts = ask(container, question)
+    assert {tool for tool, _ in calls} == {"call_help"}
+    arguments = json.loads(next(a for tool, a in calls if tool == "call_help"))
+    assert arguments["category"] == category and arguments["note"] == question
+    assert arguments["language"] in ("ru", "en", "sk")
+    assert facts[0]["tool"] == "call_help"
+
+
+def test_a_question_about_help_does_not_open_a_ticket(container):
+    _, calls, _ = ask(container, "Как вызвать помощь?")
+    assert not any(tool == "call_help" for tool, _ in calls)
+
+
+def test_a_lost_bag_is_planned_to_the_lost_and_found_counter_not_to_help(container):
+    _, calls, facts = ask(container, "Я потерял багаж", {"location_place_id": "f1:33_counter_e"})
+    tools = {tool for tool, _ in calls}
+    assert "call_help" not in tools
+    assert tools == {"find_places", "get_route"}
+    route = next(f for f in facts if f["tool"] == "get_route")
+    assert route["result"]["destination"].startswith("Розыск багажа")
+
+
+def test_baggage_without_a_location_still_finds_the_counter(container):
+    _, calls, _ = ask(container, "I lost my luggage")
+    assert {tool for tool, _ in calls} == {"find_places"}
