@@ -82,3 +82,21 @@ def test_save_sample_then_offline(cph):
     assert cph.flight_updater.sample_path.is_file()
     cph.flight_updater.client = NoOpenSky()
     assert cph.flight_updater.update("auto")["source"] == "sample"
+
+
+def test_multi_airport_api_endpoints(settings):
+    from fastapi.testclient import TestClient
+    from gateway.api.app import create_app
+
+    app = create_app(settings, llm=ScriptedLLM([]))
+    app.state.container.flight_updater.update("sample")
+    with TestClient(app) as client:
+        airports = client.get("/api/airports").json()
+        icaos = {a["icao"] for a in airports}
+        assert {"LZIB", "EKCH", "LOWW", "LGAV", "LKPR", "EGSS", "LEBL"}.issubset(icaos)
+
+        for code, city in (("LOWW", "Vienna"), ("LGAV", "Athens"), ("EKCH", "Copenhagen"), ("LEBL", "Barcelona")):
+            board = client.get("/api/flights", params={"airport": code}).json()
+            assert len(board) > 20
+            assert any(f["origin"] == city or f["destination"] == city for f in board)
+            assert board[0]["origin_lat"] is not None and board[0]["destination_lat"] is not None

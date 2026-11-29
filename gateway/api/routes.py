@@ -9,6 +9,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 from gateway.agent import AgentError
 from gateway.api.container import Container
+from gateway.ingest.airports import list_profiles
 from gateway.ingest.bts_board import BtsBoardError
 from gateway.ingest.opensky import OpenSkyError
 from gateway.services import RouteNotFound, RouteRequest
@@ -103,38 +104,84 @@ def route(request: Request,
 
 
 # ------------------------------------------------------------------------ flights
+def _resolve_board(c: Container, airport: Optional[str], auto_refresh: bool = True):
+    try:
+        return c.board_for(airport, auto_refresh=auto_refresh)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail={"code": "not_found", "message": str(exc)}) from None
+
+
+@router.get("/airports")
+def airports(request: Request) -> list[dict[str, Any]]:
+    c = app_container(request)
+    return [
+        {
+            "icao": p.icao,
+            "iata": p.iata,
+            "city": p.city,
+            "name": p.name,
+            "timezone": p.timezone,
+            "lat": p.lat,
+            "lon": p.lon,
+            "is_default": p.icao == c.airport.icao,
+        }
+        for p in list_profiles()
+    ]
+
+
 @router.get("/flights")
-def flights(request: Request, type: Optional[Literal["departure", "arrival"]] = None,
+def flights(request: Request,
+            airport: Optional[str] = Query(None, description="ICAO or IATA airport code, e.g. LZIB, EKCH, LOWW, LGAV"),
+            type: Optional[Literal["departure", "arrival"]] = None,
             status: Optional[str] = None, airline: Optional[str] = None, city: Optional[str] = None,
             country: Optional[str] = None, gate: Optional[str] = None, q: Optional[str] = None) -> list[dict[str, Any]]:
     c = app_container(request)
-    return [f.to_dict() for f in c.flights.search(type=type, status=status, airline=airline, city=city,
-                                                  country=country, gate=gate, q=q)]
+    _, service, _ = _resolve_board(c, airport)
+    return [f.to_dict() for f in service.search(type=type, status=status, airline=airline, city=city,
+                                                country=country, gate=gate, q=q)]
 
 
 @router.get("/flights/stats")
-def flight_stats(request: Request) -> dict[str, Any]:
-    return app_container(request).flights.stats()
+def flight_stats(request: Request,
+                 airport: Optional[str] = Query(None, description="ICAO or IATA airport code")) -> dict[str, Any]:
+    _, service, _ = _resolve_board(app_container(request), airport)
+    return service.stats()
 
 
 @router.post("/flights/refresh")
 def refresh_flights(request: Request,
+                    airport: Optional[str] = Query(None, description="ICAO or IATA airport code"),
                     source: Literal["auto", "opensky", "sample", "bts"] = "auto") -> dict[str, Any]:
+    _, _, updater = _resolve_board(app_container(request), airport, auto_refresh=False)
     try:
-        return app_container(request).flight_updater.update(source)
+        return updater.update(source)
     except OpenSkyError as exc:
         raise HTTPException(502, {"code": "opensky_failed", "message": str(exc)}) from None
     except BtsBoardError as exc:
         raise HTTPException(502, {"code": "bts_board_failed", "message": str(exc)}) from None
 
 
-@router.get("/flights/{flight_id}")
-def flight(flight_id: str, request: Request) -> dict[str, Any]:
+@router.get("/opensky/state/{icao24}")
+def opensky_live_state(icao24: str, request: Request) -> dict[str, Any]:
     c = app_container(request)
-    found = c.flights.get(flight_id)
+    try:
+        state = c.flight_updater.client.fetch_live_state(icao24)
+    except OpenSkyError as exc:
+        raise HTTPException(502, {"code": "opensky_failed", "message": str(exc)}) from None
+    if state is None:
+        raise not_found("Live aircraft state")
+    return state
+
+
+@router.get("/flights/{flight_id}")
+def flight(flight_id: str, request: Request,
+           airport: Optional[str] = Query(None, description="ICAO or IATA airport code")) -> dict[str, Any]:
+    c = app_container(request)
+    _, service, _ = _resolve_board(c, airport)
+    found = service.get(flight_id)
     if found is None:
         raise not_found("Flight")
-    card = c.flights.card(found)
+    card = service.card(found)
     card["sources"] = c.sources.resolve(["opensky"])
     return card
 

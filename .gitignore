@@ -11,6 +11,16 @@ credentials.json
 
 # Generated at start-up / by `python -m gateway.ingest.updater`
 data/flights.json
+data/flights_*.json
+
+# Android module build & local SDK config
+android/.gradle/
+android/.kotlin/
+android/.idea/
+android/build/
+android/app/build/
+android/local.properties
+*.apk
 
 # IDE
 .idea/

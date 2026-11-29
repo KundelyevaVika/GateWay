@@ -11,7 +11,7 @@ from gateway.agent.tools import FindPlacesTool, GetFlightTool, GetInfoTool, GetR
 from gateway.agent.openai_client import OpenAICompatibleClient
 from gateway.api.llm_health import AlwaysReady, LLMHealthCheck, OpenAIHealthCheck
 from gateway.config import Settings
-from gateway.ingest.airports import get_profile
+from gateway.ingest.airports import AirportProfile, get_profile
 from gateway.ingest.bts_board import BtsBoardClient
 from gateway.ingest.converter import FlightConverter
 from gateway.ingest.opensky import OpenSkyClient
@@ -53,6 +53,7 @@ class Container:
             board=BtsBoardClient() if settings.use_bts_board and self.airport.has_bts_board else None,
             board_refresh_minutes=settings.bts_refresh_minutes,
         )
+        self._boards: dict[str, tuple[AirportProfile, FlightService, FlightUpdater]] = {}
 
         # assistant
         self.llm, self.llm_health = (llm, AlwaysReady()) if llm else self._make_llm(settings)
@@ -82,6 +83,41 @@ class Container:
                     OpenAIHealthCheck(settings.llm_base_url, settings.llm_api_key, settings.llm_model))
         return (OllamaClient(settings.ollama_url, settings.ollama_model, settings.llm_timeout_s),
                 LLMHealthCheck(settings.ollama_url, settings.ollama_model))
+
+    def board_for(self, airport_code: str | None = None,
+                  auto_refresh: bool = True) -> tuple[AirportProfile, FlightService, FlightUpdater]:
+        if not airport_code:
+            return self.airport, self.flights, self.flight_updater
+        profile = get_profile(airport_code)
+        if profile.icao == self.airport.icao:
+            if auto_refresh and not self.flight_repo.exists():
+                self.flight_updater.ensure_fresh()
+            return self.airport, self.flights, self.flight_updater
+
+        cached = self._boards.get(profile.icao)
+        if cached is None:
+            tz = ZoneInfo(profile.timezone)
+            clock_fn = (lambda tz=tz: self._clock().astimezone(tz)) if self._clock else (lambda tz=tz: datetime.now(tz))
+            repo = FlightRepository(self.settings.data_dir / f"flights_{profile.icao}.json")
+            updater = FlightUpdater(
+                repo=repo,
+                converter=FlightConverter(self.places, tz, profile),
+                client=OpenSkyClient(self.settings.opensky_credentials),
+                sample_path=self.settings.sample_file_for(profile.icao),
+                clock=clock_fn,
+                board=BtsBoardClient() if self.settings.use_bts_board and profile.has_bts_board else None,
+                board_refresh_minutes=self.settings.bts_refresh_minutes,
+            )
+            service = FlightService(repo, clock_fn)
+            cached = (profile, service, updater)
+            self._boards[profile.icao] = cached
+
+        if auto_refresh:
+            try:
+                cached[2].ensure_fresh()
+            except Exception:
+                pass
+        return cached
 
     def now(self) -> datetime:
         return self._clock() if self._clock else datetime.now(self.tz)

@@ -51,13 +51,17 @@ class Settings:
     def flights_file(self) -> Path:
         return self.data_dir / "flights.json"
 
+    def sample_file_for(self, airport_code: str) -> Path:
+        """Recorded OpenSky day used offline. Bratislava's lives in data/ (made by the data team);
+        other airports' samples live in gateway/ingest/samples/<ICAO>.json."""
+        code = airport_code.strip().upper()
+        if code in ("LZIB", "BTS"):
+            return self.data_dir / "opensky_sample.json"
+        return PROJECT_ROOT / "gateway" / "ingest" / "samples" / f"{code}.json"
+
     @property
     def opensky_sample_file(self) -> Path:
-        """Recorded OpenSky day used offline. Bratislava's lives in data/ (made by the data team);
-        other airports' samples are saved by `python -m gateway.ingest.updater --save-sample`."""
-        if self.airport.upper() in ("LZIB", "BTS"):
-            return self.data_dir / "opensky_sample.json"
-        return PROJECT_ROOT / "gateway" / "ingest" / "samples" / f"{self.airport.upper()}.json"
+        return self.sample_file_for(self.airport)
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -74,13 +78,13 @@ class Settings:
             llm_model=os.getenv("LLM_MODEL") or os.getenv("OPENAI_MODEL") or "",
             llm_reasoning_effort=os.getenv("LLM_REASONING_EFFORT", ""),
             data_dir=Path(os.getenv("GATEWAY_DATA_DIR", default.data_dir)),
-            airport=os.getenv("GATEWAY_AIRPORT", default.airport),
+            airport=os.getenv("GATEWAY_AIRPORT", "LZIB"),
             timezone=os.getenv("AIRPORT_TIMEZONE", default.timezone),
             ollama_url=os.getenv("OLLAMA_URL", default.ollama_url),
             ollama_model=os.getenv("OLLAMA_MODEL", default.ollama_model),
             llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", default.llm_timeout_s)),
             opensky_credentials=Path(os.getenv("OPENSKY_CREDENTIALS", default.opensky_credentials)),
             refresh_flights_on_start=os.getenv("REFRESH_FLIGHTS_ON_START", "1") != "0",
-            use_bts_board=os.getenv("GATEWAY_BTS_BOARD", "0") == "1",
+            use_bts_board=os.getenv("GATEWAY_BTS_BOARD", "1") != "0",
             bts_refresh_minutes=int(os.getenv("BTS_REFRESH_MINUTES", default.bts_refresh_minutes)),
         )

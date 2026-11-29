@@ -99,6 +99,16 @@ class Flight:
     live_status: bool = False      # True when status comes from the airport's own board
     icao24: str | None = None
     other_airport_icao: str | None = None
+    home_airport_icao: str | None = None
+    home_airport_iata: str | None = None
+    other_airport_iata: str | None = None
+    origin_iata: str | None = None
+    destination_iata: str | None = None
+    origin_lat: float | None = None
+    origin_lon: float | None = None
+    destination_lat: float | None = None
+    destination_lon: float | None = None
+    duration_minutes: int | None = None
 
     @property
     def expected(self) -> datetime:
@@ -121,6 +131,16 @@ class Flight:
             simulated_fields=tuple(raw.get("simulated_fields") or ()),
             live_status=bool(raw.get("live_status")),
             icao24=raw.get("icao24"), other_airport_icao=raw.get("other_airport_icao"),
+            home_airport_icao=raw.get("home_airport_icao"),
+            home_airport_iata=raw.get("home_airport_iata"),
+            other_airport_iata=raw.get("other_airport_iata"),
+            origin_iata=raw.get("origin_iata"),
+            destination_iata=raw.get("destination_iata"),
+            origin_lat=raw.get("origin_lat"),
+            origin_lon=raw.get("origin_lon"),
+            destination_lat=raw.get("destination_lat"),
+            destination_lon=raw.get("destination_lon"),
+            duration_minutes=raw.get("duration_minutes"),
         )
 
     def to_dict(self) -> dict[str, Any]:

@@ -61,6 +61,31 @@ class FlightUpdater:
                     raise
                 warnings.append(f"Airport board unavailable, gates and statuses are simulated: {exc}")
             source = "auto"
+
+        # If the live bts.aero board already provided both departures and arrivals, no historical fallback needed
+        if board_flights and any(f["type"] == "arrival" for f in board_flights):
+            now_dt = self.clock()
+            document = {
+                "airport": {
+                    "icao": self.converter.profile.icao,
+                    "iata": self.converter.profile.iata,
+                    "city": self.converter.profile.city,
+                },
+                "generated_at": now_dt.isoformat(timespec="seconds"),
+                "source": "bts.aero live departures & arrivals board",
+                "simulated": ["boarding_start", "boarding_end", "belt"],
+                "flights": sorted(board_flights, key=lambda f: f["scheduled"]),
+            }
+            self.repo.save_document(document)
+            flights = document["flights"]
+            return {
+                "source": "bts",
+                "flights": len(flights),
+                "departures": sum(f["type"] == "departure" for f in flights),
+                "generated_at": document["generated_at"],
+                "warnings": warnings,
+            }
+
         raw, used = None, source
         if source in ("auto", "opensky"):
             if self.client.has_credentials:

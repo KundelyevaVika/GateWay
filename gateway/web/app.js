@@ -1,374 +1,2167 @@
-/* Gateway web client. Talks only to /api; holds no airport logic of its own. */
+/* GatewayHub Desktop & Responsive Web Application.
+ * Strictly remote client powered by the unified FastAPI backend (/api/*):
+ *   - Multi-language support: English (default) & Japanese (日本語)
+ *   - Clean vector SVG icons (zero emoji) & smooth spring animations
+ *   - Live multi-airport flight boards (bts.aero + OpenSky OAuth2)
+ *   - Native HTML5 Canvas slippy-tile Dark Flight Map (Esri Dark Gray Canvas + Great Circle + live jet)
+ *   - Interactive multi-floor Terminal Map & accessible route planner (/api/route)
+ *   - Grounded AI Assistant (/api/chat) + Official Airport Guide (/api/info)
+ */
 "use strict";
 
-const STATUS = {
-  on_time: "По расписанию", delayed: "Задержан", boarding: "Посадка", gate_closed: "Выход закрыт",
-  departed: "Вылетел", cancelled: "Отменён", landed: "Приземлился", approaching: "Заходит на посадку",
-};
-const CONNECTOR = { elevator: "на лифте", stairs_or_escalator: "по лестнице / эскалатору" };
-const SUGGESTIONS = [
-  "Где мой гейт и когда посадка?",
-  "Есть ли в аэропорту аптека?",
-  "Мой рейс отменили, я на коляске. Что делать?",
-  "Можно ли пронести воду через досмотр?",
-  "Как добраться до центра города?",
-];
-
 const $ = (sel) => document.querySelector(sel);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const hhmm = (iso) => iso ? new Date(iso).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Bratislava" }) : "—";
+const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+const esc = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  }[c]));
 
-/* ---------------------------------------------------------------- API client */
-class Api {
-  async get(path) { return this._send(path); }
-  async post(path, body) {
-    return this._send(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+const SVG_PLANE = `<svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5l8 2.5z"/></svg>`;
+const SVG_CHAT = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>`;
+const SVG_BOOKMARK = (filled) =>
+  `<svg viewBox="0 0 24 24" width="15" height="15" fill="${filled ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>`;
+const SVG_ALERT = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
+const SVG_MAP = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/></svg>`;
+const SVG_TICKET = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/></svg>`;
+
+const I18N = {
+  en: {
+    nav_home: "Home",
+    nav_card: "Flight Card",
+    nav_flights: "Flights",
+    nav_map: "Terminal Map",
+    nav_ai: "Ask AI",
+    active_hub: "Active Airport Hub",
+    accessible: "Accessible",
+    saved_btn: "Saved",
+    settings_title: "Gateway Preferences",
+    done: "Done",
+    language_label: "Language:",
+    terminal_loc_label: "My terminal location:",
+    search_fav_placeholder: "Search favourite flights",
+    search_all_placeholder: "Callsign, flight number, city or airport…",
+    ai_placeholder: "Ask about your flight, gate, security, baggage or route…",
+    bento_map: "Airport Map",
+    bento_sec_kicker: "Security",
+    bento_sec_title: "Fast Track",
+    bento_food_kicker: "Amenities",
+    bento_food_title: "Food & Lounge",
+    bento_ai_kicker: "Flight Guide",
+    live_radar: "LIVE FLIGHT RADAR",
+    open_card_btn: "Open Flight Card →",
+    live_deps_board: "Live Departures Board",
+    see_full_board: "See full board →",
+    zone_gate: "Gate",
+    zone_security: "Security",
+    zone_help: "Help",
+    zone_table: "Table",
+    card_dep: "Departure",
+    card_gate: "Gate:",
+    card_info: "Info:",
+    card_arr: "Arrival",
+    card_local_time: "Local time",
+    card_provider: "Provider",
+    card_status: "Status",
+    poi_all: "All",
+    poi_gates: "Gates",
+    poi_food: "Food & Café",
+    poi_needs: "WC & Services",
+    iam_here: "I'm here",
+    term_nav_title: "Terminal Navigation",
+    route_from: "From",
+    route_to: "Destination (gate, lounge, café, belt)",
+    stop_by: "Stop by on the way:",
+    via_cafe: "Café",
+    via_wc: "Restroom",
+    via_atm: "ATM",
+    build_route_btn: "Build Route",
+    route_placeholder: "Select a destination or tap \"Route to Gate\" in any flight card to build a step-by-step terminal path.",
+    detach_btn: "Detach",
+    guide_title: "Airport Official Guide",
+    guide_sub: "Verified security rules, baggage, transport and passenger rights.",
+    upcoming_flight: "Upcoming flight",
+    fav_title: "Your favourite flights:",
+    fav_matching: "Favourites matching",
+    saved_count_suffix: "saved",
+    show_less: "Show less",
+    and_more: (n) => `and ${n} more..`,
+    no_fav_match: "No matching favourite flights.",
+    no_fav_yet: "No saved flights yet.",
+    search_all_cta: "Search all flights →",
+    departures: "Departures",
+    arrivals: "Arrivals",
+    all: "All",
+    no_flights_found: "No flights found for this filter.",
+    open_all_flights: "Open full flight board →",
+    route_to_gate: (g) => `Route to Gate ${g} →`,
+    distance: "Distance",
+    cruise_speed: "Cruise Speed",
+    altitude: "Altitude",
+    boarding_at: "Boarding at",
+    floor_n: (n) => `Floor ${n}`,
+    building_route: "Building route…",
+    route_header: "Route:",
+    stops_along: "Stops along the way:",
+    route_failed: "Could not build route:",
+    step_arrive: (fl, conn, tgt) => `${fl}: exit via "${conn}" and head to "${tgt}"`,
+    step_transfer: (fl, tgt, conn, nextFl) => `${fl}: walk to "${tgt}", then take the ${conn} to ${nextFl}`,
+    step_walk: (fl, tgt) => `${fl}: walk to "${tgt}"`,
+    conn_elevator: "elevator",
+    conn_stairs: "stairs / escalator",
+    ai_greeting: "Hello! I am the GatewayHub Airport Assistant. Select a flight or ask about your gate, terminal directions, security rules, or baggage.",
+    ai_thinking: "Analyzing airport data…",
+    ai_offline: "The AI model (Ollama / API) is currently offline, while live flight boards, interactive maps, and the official airport guide remain fully available.",
+    ai_open_flight: (id) => `Open flight ${id}`,
+    ai_show_route: "Show route on map",
+    ai_sources: "Sources:",
+    ai_suggestions: [
+      "Where is my gate and when does boarding start?",
+      "Can I bring liquids through security?",
+      "How do I get from the airport to the city center?",
+      "Is there a pharmacy or left luggage inside the terminal?",
+      "What should I do if my flight is delayed or cancelled?",
+    ],
+    status: {
+      "On Time": "On Time",
+      "Boarding": "Boarding",
+      "Gate Closed": "Gate Closed",
+      "In Flight": "In Flight",
+      "Delayed": "Delayed",
+      "Cancelled": "Cancelled",
+      "Landed": "Landed",
+      "Arrived": "Arrived",
+    },
+    zone_hud: {
+      gate: (f) => `Airport • Gate ${f.gate} (${f.eval.statusText})`,
+      security: (f) => `Security Control • Est. wait ~${f.secWait}`,
+      help: () => "Passenger Help & Information Desk",
+      table: (f) => `Departures Board • ${f.flightId} (${f.depTime})`,
+    },
+  },
+  ja: {
+    nav_home: "ホーム",
+    nav_card: "フライト詳細",
+    nav_flights: "便一覧",
+    nav_map: "ターミナル図",
+    nav_ai: "AIアシスタント",
+    active_hub: "選択中の空港",
+    accessible: "バリアフリー",
+    saved_btn: "保存済み",
+    settings_title: "Gateway 設定",
+    done: "完了",
+    language_label: "言語 / Language:",
+    terminal_loc_label: "現在地（ターミナル内）:",
+    search_fav_placeholder: "お気に入り便を検索",
+    search_all_placeholder: "便名・コールサイン・都市・空港コードで検索…",
+    ai_placeholder: "搭乗口、保安検査、手荷物、ルートなどをご質問ください…",
+    bento_map: "空港マップ",
+    bento_sec_kicker: "保安検査",
+    bento_sec_title: "ファストトラック",
+    bento_food_kicker: "施設案内",
+    bento_food_title: "食事・ラウンジ",
+    bento_ai_kicker: "フライト案内",
+    live_radar: "ライブフライトレーダー",
+    open_card_btn: "フライト詳細を開く →",
+    live_deps_board: "出発案内ボード",
+    see_full_board: "すべての便を見る →",
+    zone_gate: "搭乗口",
+    zone_security: "保安検査",
+    zone_help: "案内所",
+    zone_table: "案内板",
+    card_dep: "出発",
+    card_gate: "搭乗口:",
+    card_info: "情報:",
+    card_arr: "到着",
+    card_local_time: "現地時刻",
+    card_provider: "航空会社",
+    card_status: "運航状況",
+    poi_all: "すべて",
+    poi_gates: "搭乗口",
+    poi_food: "飲食・カフェ",
+    poi_needs: "トイレ・設備",
+    iam_here: "現在地を指定",
+    term_nav_title: "ターミナル内ナビ",
+    route_from: "出発地点",
+    route_to: "目的地（搭乗口・ラウンジ・カフェ等）",
+    stop_by: "途中の立ち寄り:",
+    via_cafe: "カフェ",
+    via_wc: "トイレ",
+    via_atm: "ATM",
+    build_route_btn: "ルートを検索",
+    route_placeholder: "目的地を選択するか、フライト詳細から「搭乗口へのルート」を押すと階層別ルートが表示されます。",
+    detach_btn: "解除",
+    guide_title: "空港公式ガイド",
+    guide_sub: "保安検査・手荷物・アクセス・乗客権利の公式案内。",
+    upcoming_flight: "次のフライト",
+    fav_title: "お気に入りのフライト:",
+    fav_matching: "検索結果",
+    saved_count_suffix: "件保存",
+    show_less: "折りたたむ",
+    and_more: (n) => `他 ${n} 件を表示`,
+    no_fav_match: "一致するお気に入り便がありません。",
+    no_fav_yet: "保存済みのフライトはありません。",
+    search_all_cta: "すべての便から検索 →",
+    departures: "出発",
+    arrivals: "到着",
+    all: "すべて",
+    no_flights_found: "該当するフライトが見つかりません。",
+    open_all_flights: "全フライト一覧を開く →",
+    route_to_gate: (g) => `Gate ${g} へのルート →`,
+    distance: "飛行距離",
+    cruise_speed: "巡航速度",
+    altitude: "巡航高度",
+    boarding_at: "搭乗開始",
+    floor_n: (n) => `${n}階`,
+    building_route: "ルートを計算中…",
+    route_header: "ルート:",
+    stops_along: "経由地:",
+    route_failed: "ルートを作成できませんでした:",
+    step_arrive: (fl, conn, tgt) => `${fl}: 「${conn}」を出て「${tgt}」へ進んでください`,
+    step_transfer: (fl, tgt, conn, nextFl) => `${fl}: 「${tgt}」へ進み、${conn}で${nextFl}へ移動してください`,
+    step_walk: (fl, tgt) => `${fl}: 「${tgt}」へ進んでください`,
+    conn_elevator: "エレベーター",
+    conn_stairs: "階段・エスカレーター",
+    ai_greeting: "こんにちは！GatewayHub 空港アシスタントです。フライトを選択するか、搭乗口・保安検査・手荷物・アクセスについて質問してください。",
+    ai_thinking: "空港データを照会中…",
+    ai_offline: "現在AIモデル（Ollama / API）はオフラインですが、リアルタイム発着案内・フライトマップ・公式ガイドはすべてご利用いただけます。",
+    ai_open_flight: (id) => `便 ${id} を開く`,
+    ai_show_route: "マップでルートを表示",
+    ai_sources: "情報源:",
+    ai_suggestions: [
+      "搭乗口はどこで、搭乗開始は何時ですか？",
+      "保安検査場に液体物を持ち込めますか？",
+      "空港から市内中心部へのアクセス方法は？",
+      "ターミナル内に薬局や手荷物預かり所はありますか？",
+      "フライトが遅延・欠航した場合はどうすればいいですか？",
+    ],
+    status: {
+      "On Time": "定刻",
+      "Boarding": "搭乗中",
+      "Gate Closed": "搭乗終了",
+      "In Flight": "飛行中",
+      "Delayed": "遅延",
+      "Cancelled": "欠航",
+      "Landed": "着陸済",
+      "Arrived": "到着済",
+    },
+    zone_hud: {
+      gate: (f) => `空港 • Gate ${f.gate} (${f.eval.statusText})`,
+      security: (f) => `保安検査場 • 待ち時間 約${f.secWait}`,
+      help: () => "旅客案内・インフォメーションデスク",
+      table: (f) => `出発案内ボード • ${f.flightId} (${f.depTime})`,
+    },
+  },
+};
+
+/* ==========================================================================
+   1. SPHERICAL GREAT-CIRCLE & FLIGHT TELEMETRY ENGINE
+   ========================================================================== */
+const FlightGeo = {
+  EARTH_R_KM: 6371.0,
+  MAX_LAT: 85.05112878,
+  toRad: (d) => (d * Math.PI) / 180,
+  toDeg: (r) => (r * 180) / Math.PI,
+
+  normalizeLon(lon) {
+    let l = (((lon + 180) % 360) + 360) % 360 - 180;
+    if (l === -180 && lon > 0) l = 180;
+    return l;
+  },
+
+  haversineKm(a, b) {
+    const dLat = this.toRad(b.lat - a.lat);
+    const dLon = this.toRad(b.lon - a.lon);
+    const lat1 = this.toRad(a.lat);
+    const lat2 = this.toRad(b.lat);
+    const h =
+      Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 2 * this.EARTH_R_KM * Math.asin(Math.min(1, Math.sqrt(h)));
+  },
+
+  toCartesian(p) {
+    const lat = this.toRad(p.lat);
+    const lon = this.toRad(p.lon);
+    const cl = Math.cos(lat);
+    return [cl * Math.cos(lon), cl * Math.sin(lon), Math.sin(lat)];
+  },
+
+  fromCartesian(v) {
+    const hyp = Math.hypot(v[0], v[1]);
+    return {
+      lat: this.toDeg(Math.atan2(v[2], hyp)),
+      lon: this.normalizeLon(this.toDeg(Math.atan2(v[1], v[0]))),
+    };
+  },
+
+  interpolateGreatCircle(a, b, t) {
+    if (t <= 0) return { ...a };
+    if (t >= 1) return { ...b };
+    const v1 = this.toCartesian(a);
+    const v2 = this.toCartesian(b);
+    const dot = Math.max(-1, Math.min(1, v1[0] * v2[0] + v1[1] * v2[1] + v1[2] * v2[2]));
+    const omega = Math.acos(dot);
+    if (omega < 1e-6) {
+      return { lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t };
+    }
+    const sinO = Math.sin(omega);
+    const s1 = Math.sin((1 - t) * omega) / sinO;
+    const s2 = Math.sin(t * omega) / sinO;
+    return this.fromCartesian([
+      s1 * v1[0] + s2 * v2[0],
+      s1 * v1[1] + s2 * v2[1],
+      s1 * v1[2] + s2 * v2[2],
+    ]);
+  },
+
+  sampleGreatCircle(a, b, steps = 96) {
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      pts.push(this.interpolateGreatCircle(a, b, i / steps));
+    }
+    return pts;
+  },
+
+  lonToWorldX(lon) {
+    return (lon + 180) / 360;
+  },
+
+  latToWorldY(lat) {
+    const c = Math.max(-this.MAX_LAT, Math.min(this.MAX_LAT, lat));
+    const s = Math.sin(this.toRad(c));
+    return Math.max(0, Math.min(1, 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)));
+  },
+
+  computeOptimalViewport(origin, dest, widthPx, heightPx, padPx = 64) {
+    const sampled = this.sampleGreatCircle(origin, dest, 64);
+    const refLon = origin.lon;
+    let minWx = Infinity, maxWx = -Infinity, minWy = Infinity, maxWy = -Infinity;
+    for (const pt of sampled) {
+      let dLon = pt.lon - refLon;
+      while (dLon > 180) dLon -= 360;
+      while (dLon < -180) dLon += 360;
+      const wx = (refLon + dLon + 180) / 360;
+      const wy = this.latToWorldY(pt.lat);
+      if (wx < minWx) minWx = wx;
+      if (wx > maxWx) maxWx = wx;
+      if (wy < minWy) minWy = wy;
+      if (wy > maxWy) maxWy = wy;
+    }
+    const usableW = Math.max(120, widthPx - padPx * 2);
+    const usableH = Math.max(100, heightPx - padPx * 2);
+    const spanWx = Math.max(0.0009, maxWx - minWx);
+    const spanWy = Math.max(0.0009, maxWy - minWy);
+    const zX = Math.log2(usableW / (256 * spanWx));
+    const zY = Math.log2(usableH / (256 * spanWy));
+    const zoom = Math.max(1.8, Math.min(8.2, Math.min(zX, zY)));
+    return {
+      centerWx: (((minWx + maxWx) * 0.5) % 1 + 1) % 1,
+      centerWy: Math.max(0.08, Math.min(0.92, (minWy + maxWy) * 0.5)),
+      zoom,
+    };
+  },
+
+  pickAircraftSpec(distKm, flightId = "") {
+    const u = flightId.toUpperCase();
+    if (u.startsWith("FR") || u.startsWith("RYR") || u.startsWith("RR")) {
+      return { model: "Boeing 737-8200 MAX", speedKmh: 839, altM: 10900 };
+    }
+    if (u.startsWith("W6") || u.startsWith("W4") || u.startsWith("WZZ")) {
+      return { model: "Airbus A321neo", speedKmh: 845, altM: 11000 };
+    }
+    if (u.startsWith("6D") || u.startsWith("QS") || u.startsWith("TVQ")) {
+      return distKm > 3500
+        ? { model: "Boeing 737 MAX 8 (LR)", speedKmh: 842, altM: 11300 }
+        : { model: "Boeing 737-800", speedKmh: 835, altM: 10700 };
+    }
+    if (u.startsWith("PC") || u.startsWith("PGT")) {
+      return { model: "Airbus A320neo", speedKmh: 840, altM: 10800 };
+    }
+    if (distKm < 2600) return { model: "Airbus A320neo", speedKmh: 840, altM: 10600 };
+    return { model: "Boeing 787-9 Dreamliner", speedKmh: 903, altM: 11900 };
+  },
+
+  parseHhMmSec(hhmm) {
+    if (!hhmm || !hhmm.includes(":")) return null;
+    const [h, m] = hhmm.split(":").map(Number);
+    if (Number.isNaN(h) || Number.isNaN(m)) return null;
+    return h * 3600 + m * 60;
+  },
+
+  evaluateLiveFlight(flight, nowDate = new Date()) {
+    const depSec = this.parseHhMmSec(flight.depTime);
+    const durationSec = Math.max(25, flight.durationMin) * 60;
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: flight.timezone || "Europe/Bratislava",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
+    }).formatToParts(nowDate);
+    const getP = (t) => Number(parts.find((x) => x.type === t)?.value || 0);
+    const nowSec = getP("hour") * 3600 + getP("minute") * 60 + getP("second");
+
+    let activeElapsed = null;
+    if (depSec !== null) {
+      const eToday = nowSec - depSec;
+      const eYesterday = nowSec + 86400 - depSec;
+      if (eToday >= 0 && eToday <= durationSec) activeElapsed = eToday;
+      else if (eYesterday >= 0 && eYesterday <= durationSec) activeElapsed = eYesterday;
+    }
+
+    const raw = (flight.rawStatus || "").toLowerCase();
+    if (raw === "cancelled") {
+      return { state: "START", progress: 0, statusKey: "Cancelled", statusText: "Cancelled", pillClass: "orange", airborne: false };
+    }
+    if (flight.liveStatus && raw === "landed") {
+      return { state: "END", progress: 1, statusKey: "Landed", statusText: "Landed", pillClass: "green", airborne: false };
+    }
+    if (activeElapsed !== null) {
+      const p = Math.max(0.02, Math.min(0.99, activeElapsed / durationSec));
+      return { state: "PLANE", progress: p, statusKey: "In Flight", statusText: "In Flight", pillClass: "blue", airborne: true };
+    }
+    if (flight.liveStatus && raw === "boarding") {
+      return { state: "START", progress: 0, statusKey: "Boarding", statusText: "Boarding", pillClass: "green", airborne: false };
+    }
+    if (flight.liveStatus && raw === "gate_closed") {
+      return { state: "START", progress: 0, statusKey: "Gate Closed", statusText: "Gate Closed", pillClass: "orange", airborne: false };
+    }
+    if (depSec !== null) {
+      const untilDep = depSec >= nowSec ? depSec - nowSec : depSec + 86400 - nowSec;
+      if (untilDep <= 45 * 60) {
+        const key = flight.isDelayed ? "Delayed" : "Boarding";
+        return {
+          state: "START", progress: 0,
+          statusKey: key, statusText: key,
+          pillClass: flight.isDelayed ? "orange" : "green", airborne: false,
+        };
+      }
+      if (nowSec < depSec) {
+        const key = flight.isDelayed ? "Delayed" : "On Time";
+        return {
+          state: "START", progress: 0,
+          statusKey: key, statusText: key,
+          pillClass: flight.isDelayed ? "orange" : "blue", airborne: false,
+        };
+      }
+      return { state: "END", progress: 1, statusKey: "Arrived", statusText: "Arrived", pillClass: "green", airborne: false };
+    }
+    return { state: "START", progress: 0, statusKey: "On Time", statusText: "On Time", pillClass: "blue", airborne: false };
+  },
+};
+
+/* ==========================================================================
+   2. ESRI DARK GRAY CANVAS SLIPPY-TILE LOADER + INTERACTIVE FLIGHT MAP
+   ========================================================================== */
+const DarkTileCache = {
+  baseTiles: new Map(),
+  refTiles: new Map(),
+  listeners: new Set(),
+
+  notify() {
+    this.listeners.forEach((fn) => fn());
+  },
+
+  getTile(kind, z, x, y) {
+    const n = 1 << z;
+    if (y < 0 || y >= n) return null;
+    const wx = ((x % n) + n) % n;
+    const key = `${z}/${wx}/${y}`;
+    const map = kind === "base" ? this.baseTiles : this.refTiles;
+    const cached = map.get(key);
+    if (cached) return cached.complete && cached.naturalWidth > 0 ? cached : null;
+
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    const service = kind === "base" ? "World_Dark_Gray_Base" : "World_Dark_Gray_Reference";
+    img.src = `https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/${service}/MapServer/tile/${z}/${y}/${wx}`;
+    img.onload = () => this.notify();
+    map.set(key, img);
+    return null;
+  },
+
+  resolveBaseOrAncestor(z, x, y) {
+    const direct = this.getTile("base", z, x, y);
+    if (direct) return { img: direct, sx: 0, sy: 0, sw: 256, sh: 256 };
+    for (let step = 1; step <= 3 && z - step >= 1; step++) {
+      const ancZ = z - step;
+      const scale = 1 << step;
+      const n = 1 << z;
+      const wx = ((x % n) + n) % n;
+      const ancX = Math.floor(wx / scale);
+      const ancY = Math.floor(y / scale);
+      const ancMap = this.baseTiles.get(`${ancZ}/${ancX}/${ancY}`);
+      if (ancMap && ancMap.complete && ancMap.naturalWidth > 0) {
+        const sub = 256 / scale;
+        return {
+          img: ancMap,
+          sx: (wx % scale) * sub,
+          sy: (y % scale) * sub,
+          sw: sub,
+          sh: sub,
+        };
+      }
+    }
+    return null;
+  },
+};
+
+class DarkFlightMapCanvas {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.flight = null;
+    this.routeSamples = [];
+    this.liveAdsb = null;
+
+    this.centerWx = 0.54;
+    this.centerWy = 0.34;
+    this.zoom = 4.2;
+    this.hasUserPanned = false;
+
+    this.sweepStartMs = 0;
+    this.sweepActive = false;
+    this.dragging = false;
+    this.lastX = 0;
+    this.lastY = 0;
+
+    this._bindInteractions();
+    DarkTileCache.listeners.add(() => this.requestDraw());
+    this._startLoop();
   }
-  async _send(path, options) {
-    const res = await fetch(path, options);
+
+  _bindInteractions() {
+    this.canvas.addEventListener("mousedown", (e) => {
+      this.dragging = true;
+      this.hasUserPanned = true;
+      this.lastX = e.clientX;
+      this.lastY = e.clientY;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!this.dragging) return;
+      const dx = e.clientX - this.lastX;
+      const dy = e.clientY - this.lastY;
+      this.lastX = e.clientX;
+      this.lastY = e.clientY;
+      const worldPx = 256 * Math.pow(2, this.zoom);
+      this.centerWx = (((this.centerWx - dx / worldPx) % 1) + 1) % 1;
+      this.centerWy = Math.max(0.06, Math.min(0.94, this.centerWy - dy / worldPx));
+    });
+    window.addEventListener("mouseup", () => {
+      this.dragging = false;
+    });
+    this.canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      this.hasUserPanned = true;
+      const rect = this.canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left - rect.width * 0.5;
+      const my = e.clientY - rect.top - rect.height * 0.5;
+      const oldZoom = this.zoom;
+      const newZoom = Math.max(1.7, Math.min(11.2, oldZoom - e.deltaY * 0.0016));
+      const wOld = 256 * Math.pow(2, oldZoom);
+      const wNew = 256 * Math.pow(2, newZoom);
+      const focusWx = this.centerWx + mx / wOld;
+      const focusWy = this.centerWy + my / wOld;
+      this.centerWx = (((focusWx - mx / wNew) % 1) + 1) % 1;
+      this.centerWy = Math.max(0.06, Math.min(0.94, focusWy - my / wNew));
+      this.zoom = newZoom;
+    }, { passive: false });
+  }
+
+  setFlight(flight, triggerSweep = false) {
+    const changed = !this.flight || this.flight.uid !== flight?.uid;
+    this.flight = flight;
+    if (!flight) return;
+    this.routeSamples = FlightGeo.sampleGreatCircle(
+      { lat: flight.originLat, lon: flight.originLon },
+      { lat: flight.destLat, lon: flight.destLon },
+      100
+    );
+    if (changed) {
+      this.hasUserPanned = false;
+      this.liveAdsb = null;
+      this.fitRoute();
+    }
+    if (changed || triggerSweep) {
+      this.triggerPreviewSweep();
+    }
+  }
+
+  fitRoute(focusMode = "route") {
+    if (!this.flight) return;
+    const rect = this.canvas.getBoundingClientRect();
+    const w = Math.max(300, rect.width || 600);
+    const h = Math.max(240, rect.height || 380);
+    const full = FlightGeo.computeOptimalViewport(
+      { lat: this.flight.originLat, lon: this.flight.originLon },
+      { lat: this.flight.destLat, lon: this.flight.destLon },
+      w, h, 64
+    );
+    this.hasUserPanned = focusMode !== "route";
+    if (focusMode === "origin") {
+      this.centerWx = FlightGeo.lonToWorldX(this.flight.originLon);
+      this.centerWy = FlightGeo.latToWorldY(this.flight.originLat);
+      this.zoom = Math.min(8.0, Math.max(5.8, full.zoom + 1.35));
+    } else if (focusMode === "dest") {
+      this.centerWx = FlightGeo.lonToWorldX(this.flight.destLon);
+      this.centerWy = FlightGeo.latToWorldY(this.flight.destLat);
+      this.zoom = Math.min(8.0, Math.max(5.8, full.zoom + 1.35));
+    } else {
+      this.centerWx = full.centerWx;
+      this.centerWy = full.centerWy;
+      this.zoom = full.zoom;
+    }
+  }
+
+  triggerPreviewSweep() {
+    this.sweepStartMs = performance.now();
+    this.sweepActive = true;
+  }
+
+  requestDraw() {}
+
+  _startLoop() {
+    const tick = (nowMs) => {
+      this._renderFrame(nowMs);
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  _renderFrame(nowMs) {
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width < 10 || rect.height < 10) return;
+    const dpr = window.devicePixelRatio || 1;
+    const cw = Math.round(rect.width * dpr);
+    const ch = Math.round(rect.height * dpr);
+    if (this.canvas.width !== cw || this.canvas.height !== ch) {
+      this.canvas.width = cw;
+      this.canvas.height = ch;
+      if (!this.hasUserPanned && this.flight) this.fitRoute();
+    }
+
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.scale(dpr, dpr);
+    const W = rect.width;
+    const H = rect.height;
+
+    const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, 10, W * 0.5, H * 0.5, Math.max(W, H) * 0.8);
+    bgGrad.addColorStop(0, "#0c1628");
+    bgGrad.addColorStop(1, "#050a14");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    const tileZ = Math.max(1, Math.min(13, Math.round(this.zoom)));
+    const numTiles = 1 << tileZ;
+    const worldPx = 256 * Math.pow(2, this.zoom);
+    const tileSpan = worldPx / numTiles;
+    const halfW = W * 0.5;
+    const halfH = H * 0.5;
+    const leftWorldPx = this.centerWx * worldPx - halfW;
+    const topWorldPx = this.centerWy * worldPx - halfH;
+
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.06)";
+    ctx.lineWidth = 1;
+    for (let lon = -180; lon <= 180; lon += 10) {
+      const sx = (FlightGeo.lonToWorldX(lon) - this.centerWx) * worldPx + halfW;
+      if (sx >= 0 && sx <= W) {
+        ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, H); ctx.stroke();
+      }
+    }
+    for (let lat = -70; lat <= 70; lat += 10) {
+      const sy = (FlightGeo.latToWorldY(lat) - this.centerWy) * worldPx + halfH;
+      if (sy >= 0 && sy <= H) {
+        ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(W, sy); ctx.stroke();
+      }
+    }
+
+    const minTx = Math.floor(leftWorldPx / tileSpan);
+    const maxTx = Math.floor((leftWorldPx + W) / tileSpan);
+    const minTy = Math.max(0, Math.floor(topWorldPx / tileSpan));
+    const maxTy = Math.min(numTiles - 1, Math.floor((topWorldPx + H) / tileSpan));
+
+    for (let ty = minTy; ty <= maxTy; ty++) {
+      const dstY = Math.round(ty * tileSpan - topWorldPx);
+      const dstH = Math.max(1, Math.round((ty + 1) * tileSpan - topWorldPx) - dstY);
+      for (let tx = minTx; tx <= maxTx; tx++) {
+        const dstX = Math.round(tx * tileSpan - leftWorldPx);
+        const dstW = Math.max(1, Math.round((tx + 1) * tileSpan - leftWorldPx) - dstX);
+        const basePatch = DarkTileCache.resolveBaseOrAncestor(tileZ, tx, ty);
+        if (basePatch) {
+          ctx.drawImage(basePatch.img, basePatch.sx, basePatch.sy, basePatch.sw, basePatch.sh, dstX, dstY, dstW, dstH);
+        }
+        const refImg = DarkTileCache.getTile("ref", tileZ, tx, ty);
+        if (refImg) {
+          ctx.globalAlpha = 0.88;
+          ctx.drawImage(refImg, dstX, dstY, dstW, dstH);
+          ctx.globalAlpha = 1.0;
+        }
+      }
+    }
+
+    if (!this.flight || this.routeSamples.length < 2) {
+      ctx.restore();
+      return;
+    }
+
+    const project = (pt) => {
+      let dWx = FlightGeo.lonToWorldX(pt.lon) - this.centerWx;
+      while (dWx > 0.5) dWx -= 1;
+      while (dWx < -0.5) dWx += 1;
+      return {
+        x: halfW + dWx * worldPx,
+        y: halfH + (FlightGeo.latToWorldY(pt.lat) - this.centerWy) * worldPx,
+      };
+    };
+
+    const pts = this.routeSamples.map(project);
+    const totalSeg = pts.length - 1;
+
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 1; i <= totalSeg; i++) ctx.lineTo(pts[i].x, pts[i].y);
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.18)";
+    ctx.lineWidth = 7;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+
+    ctx.save();
+    ctx.setLineDash([7, 6]);
+    ctx.lineDashOffset = -((nowMs * 0.032) % 26);
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.72)";
+    ctx.lineWidth = 2.1;
+    ctx.stroke();
+    ctx.restore();
+
+    const evalState = FlightGeo.evaluateLiveFlight(this.flight, new Date());
+    let planeP = evalState.progress;
+
+    if (this.sweepActive) {
+      const elapsedSweep = (nowMs - this.sweepStartMs) / 2200;
+      if (elapsedSweep < 1) {
+        planeP = elapsedSweep < 0.5
+          ? 4 * elapsedSweep ** 3
+          : 1 - Math.pow(-2 * elapsedSweep + 2, 3) / 2;
+      } else {
+        this.sweepActive = false;
+        planeP = evalState.progress;
+      }
+    } else if (this.liveAdsb && !this.liveAdsb.on_ground) {
+      const dOrig = FlightGeo.haversineKm(
+        { lat: this.flight.originLat, lon: this.flight.originLon },
+        { lat: this.liveAdsb.latitude, lon: this.liveAdsb.longitude }
+      );
+      const dDest = FlightGeo.haversineKm(
+        { lat: this.liveAdsb.latitude, lon: this.liveAdsb.longitude },
+        { lat: this.flight.destLat, lon: this.flight.destLon }
+      );
+      planeP = Math.max(0.02, Math.min(0.98, dOrig / Math.max(1, dOrig + dDest)));
+    }
+
+    if (evalState.state === "START" && !this.sweepActive) {
+      const scanT = (nowMs % 2600) / 2600;
+      const scanIdx = Math.min(totalSeg, Math.floor(scanT * totalSeg));
+      const startIdx = Math.max(0, scanIdx - 12);
+      if (scanIdx > startIdx) {
+        ctx.beginPath();
+        ctx.moveTo(pts[startIdx].x, pts[startIdx].y);
+        for (let i = startIdx + 1; i <= scanIdx; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        const sGrad = ctx.createLinearGradient(pts[startIdx].x, pts[startIdx].y, pts[scanIdx].x, pts[scanIdx].y);
+        sGrad.addColorStop(0, "rgba(56,189,248,0)");
+        sGrad.addColorStop(1, "rgba(125,211,252,0.95)");
+        ctx.strokeStyle = sGrad;
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+      }
+    }
+
+    const clampedP = Math.max(0, Math.min(1, planeP));
+    const exactIdx = clampedP * totalSeg;
+    const baseIdx = Math.min(totalSeg, Math.floor(exactIdx));
+    const frac = exactIdx - baseIdx;
+    const planePos = baseIdx < totalSeg
+      ? {
+          x: pts[baseIdx].x + (pts[baseIdx + 1].x - pts[baseIdx].x) * frac,
+          y: pts[baseIdx].y + (pts[baseIdx + 1].y - pts[baseIdx].y) * frac,
+        }
+      : pts[totalSeg];
+
+    if (clampedP > 0.005) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i <= baseIdx; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.lineTo(planePos.x, planePos.y);
+      ctx.strokeStyle = "rgba(14, 165, 233, 0.28)";
+      ctx.lineWidth = 9;
+      ctx.stroke();
+
+      const wakeGrad = ctx.createLinearGradient(pts[0].x, pts[0].y, planePos.x + 1, planePos.y + 1);
+      wakeGrad.addColorStop(0, "#10b981");
+      wakeGrad.addColorStop(0.65, "#38bdf8");
+      wakeGrad.addColorStop(1, "#e0f2fe");
+      ctx.strokeStyle = wakeGrad;
+      ctx.lineWidth = 3.2;
+      ctx.stroke();
+    }
+
+    const pulse = (nowMs % 2000) / 2000;
+    this._drawBeacon(ctx, pts[0], "#10b981", "#34d399", pulse);
+    this._drawBeacon(ctx, pts[totalSeg], "#f59e0b", "#fbbf24", (pulse + 0.45) % 1);
+
+    const routeDy = pts[totalSeg].y - pts[0].y;
+    this._drawTag(ctx, pts[0], `${this.flight.originIata} · ${this.flight.originCity}`, "#10b981", routeDy > 18);
+    this._drawTag(ctx, pts[totalSeg], `${this.flight.destIata} · ${this.flight.destCity}`, "#f59e0b", routeDy < -18);
+
+    const aheadIdx = Math.min(totalSeg, baseIdx + 1);
+    const behindIdx = Math.max(0, aheadIdx - 1);
+    const angleRad = Math.atan2(pts[aheadIdx].y - pts[behindIdx].y, pts[aheadIdx].x - pts[behindIdx].x);
+    this._drawJet(ctx, planePos, angleRad, pulse, this.sweepActive || (clampedP > 0.01 && clampedP < 0.99));
+
+    ctx.restore();
+  }
+
+  _drawBeacon(ctx, pt, coreCol, haloCol, pulse) {
+    const r = 5 + 18 * pulse;
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = haloCol + Math.round((1 - pulse) * 60).toString(16).padStart(2, "0");
+    ctx.fill();
+    ctx.strokeStyle = haloCol + Math.round((1 - pulse) * 140).toString(16).padStart(2, "0");
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, 5.8, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, 4.2, 0, Math.PI * 2);
+    ctx.fillStyle = coreCol;
+    ctx.fill();
+  }
+
+  _drawTag(ctx, anchor, text, dotCol, above) {
+    const shortLabel = text.length > 19 ? text.slice(0, 18) + "…" : text;
+    ctx.font = "700 11px Inter, Noto Sans JP, sans-serif";
+    const tw = ctx.measureText(shortLabel).width;
+    const bw = tw + 24;
+    const bh = 23;
+    const bx = anchor.x - bw * 0.5;
+    const by = above ? anchor.y - bh - 12 : anchor.y + 12;
+
+    ctx.fillStyle = "rgba(9, 15, 28, 0.88)";
+    ctx.strokeStyle = dotCol;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, bw, bh, 99);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(bx + 10, by + bh * 0.5, 3.2, 0, Math.PI * 2);
+    ctx.fillStyle = dotCol;
+    ctx.fill();
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.textBaseline = "middle";
+    ctx.fillText(shortLabel, bx + 18, by + bh * 0.5 + 0.5);
+  }
+
+  _drawJet(ctx, pos, angleRad, pulse, airborne) {
+    ctx.save();
+    ctx.translate(pos.x, pos.y);
+    ctx.rotate(angleRad);
+
+    if (airborne) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 8 + pulse * 15, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(56, 189, 248, ${(1 - pulse) * 0.45})`;
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      const trail = ctx.createLinearGradient(-22, 0, -7, 0);
+      trail.addColorStop(0, "rgba(56,189,248,0)");
+      trail.addColorStop(1, "rgba(255,255,255,0.92)");
+      ctx.strokeStyle = trail;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-22, 0);
+      ctx.lineTo(-7, 0);
+      ctx.stroke();
+    }
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(56, 189, 248, 0.32)";
+    ctx.fill();
+
+    const s = 1.18;
+    ctx.beginPath();
+    ctx.moveTo(11.5 * s, 0);
+    ctx.quadraticCurveTo(7.5 * s, -1.8 * s, 3.6 * s, -1.9 * s);
+    ctx.lineTo(-2.2 * s, -10.2 * s);
+    ctx.lineTo(-4.8 * s, -10.2 * s);
+    ctx.lineTo(-1.8 * s, -1.9 * s);
+    ctx.lineTo(-7.6 * s, -1.3 * s);
+    ctx.lineTo(-10.2 * s, -4.6 * s);
+    ctx.lineTo(-11.8 * s, -4.6 * s);
+    ctx.lineTo(-10.2 * s, 0);
+    ctx.lineTo(-11.8 * s, 4.6 * s);
+    ctx.lineTo(-10.2 * s, 4.6 * s);
+    ctx.lineTo(-7.6 * s, 1.3 * s);
+    ctx.lineTo(-1.8 * s, 1.9 * s);
+    ctx.lineTo(-4.8 * s, 10.2 * s);
+    ctx.lineTo(-2.2 * s, 10.2 * s);
+    ctx.lineTo(3.6 * s, 1.9 * s);
+    ctx.quadraticCurveTo(7.5 * s, 1.8 * s, 11.5 * s, 0);
+    ctx.closePath();
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+    ctx.strokeStyle = "#0284c7";
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
+/* ==========================================================================
+   3. API CLIENT & MAIN APPLICATION CONTROLLER
+   ========================================================================== */
+class GatewayHubWebApp {
+  constructor() {
+    this.lang = localStorage.getItem("gh_lang") === "ja" ? "ja" : "en";
+    this.airports = [];
+    this.selectedAirport = localStorage.getItem("gh_airport") || "LZIB";
+    this.flights = [];
+    this.stats = null;
+    this.currentFlightUid = localStorage.getItem("gh_flight_uid") || "";
+    this.savedUids = new Set(JSON.parse(localStorage.getItem("gh_saved") || "[]"));
+
+    this.activeView = "home";
+    this.favExpanded = false;
+    this.homeSearchQuery = "";
+
+    this.boardDir = "departure";
+    this.boardSearchQuery = "";
+    this.boardOnlySaved = false;
+
+    this.trackerAirportMode = false;
+    this.trackerActiveZone = "gate";
+
+    this.floors = [];
+    this.places = [];
+    this.activeFloorId = "f1";
+    this.poiCat = "all";
+    this.termScale = 0.55;
+    this.pickingLocation = false;
+    this.userLocation = { placeId: "f1:33_counter_e" };
+    this.wheelchair = false;
+    this.currentRoute = null;
+
+    this.aiBoundFlightId = null;
+
+    this.homeMap = new DarkFlightMapCanvas($("#home-flight-canvas"));
+    this.trackerMap = new DarkFlightMapCanvas($("#tracker-flight-canvas"));
+  }
+
+  t() {
+    return I18N[this.lang] || I18N.en;
+  }
+
+  statusLabel(flight) {
+    const key = flight.eval.statusKey;
+    return this.t().status[key] || flight.eval.statusText;
+  }
+
+  setLanguage(lang) {
+    this.lang = lang === "ja" ? "ja" : "en";
+    localStorage.setItem("gh_lang", this.lang);
+    document.documentElement.lang = this.lang;
+    this.applyTranslations();
+    this.renderAll();
+    this._renderFloorButtons();
+    this._renderSuggestions();
+    this._checkHealth();
+  }
+
+  applyTranslations() {
+    const dict = this.t();
+    $$("[data-i18n]").forEach((el) => {
+      const k = el.getAttribute("data-i18n");
+      if (typeof dict[k] === "string") el.textContent = dict[k];
+    });
+    $("#home-fav-search").placeholder = dict.search_fav_placeholder;
+    $("#flights-search-input").placeholder = dict.search_all_placeholder;
+    $("#ai-chat-input").placeholder = dict.ai_placeholder;
+    $$("#lang-switcher button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.lang === this.lang);
+    });
+  }
+
+  async apiGet(path) {
+    const res = await fetch(path);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const detail = data.detail || {};
-      const err = new Error(detail.message || (typeof detail === "string" ? detail : `HTTP ${res.status}`));
-      err.code = detail.code; err.status = res.status;
+      const msg = data?.detail?.message || data?.detail || `HTTP ${res.status}`;
+      const err = new Error(msg);
+      err.code = data?.detail?.code;
       throw err;
     }
     return data;
   }
-}
 
-/* ------------------------------------------------- passenger state (per device) */
-class Store {
-  constructor() {
-    this.state = { flightId: null, location: { placeId: "f1:33_counter_e" }, wheelchair: false };
-    try { Object.assign(this.state, JSON.parse(localStorage.getItem("gateway") || "{}")); } catch (_) { /* storage off */ }
-    this.listeners = [];
+  async apiPost(path, body = {}) {
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = data?.detail?.message || data?.detail || `HTTP ${res.status}`;
+      const err = new Error(msg);
+      err.code = data?.detail?.code;
+      throw err;
+    }
+    return data;
   }
-  set(patch) {
-    Object.assign(this.state, patch);
-    try { localStorage.setItem("gateway", JSON.stringify(this.state)); } catch (_) { /* ignore */ }
-    this.listeners.forEach((fn) => fn(this.state));
-  }
-  onChange(fn) { this.listeners.push(fn); }
-  /** Context the assistant receives with each message. */
-  context() {
-    const s = this.state, ctx = { needs: s.wheelchair ? ["wheelchair"] : [] };
-    if (s.flightId) ctx.flight_id = s.flightId;
-    if (s.location.placeId) ctx.location_place_id = s.location.placeId;
-    else if (s.location.floor) Object.assign(ctx, { floor_id: s.location.floor, x: s.location.x, y: s.location.y });
-    return ctx;
-  }
-  routeStart() {
-    const l = this.state.location;
-    return l.placeId ? { from_place: l.placeId } : { floor: l.floor, x: l.x, y: l.y };
-  }
-}
 
-/* ------------------------------------------------------------------- map view */
-class MapView {
-  constructor(app) {
-    this.app = app; this.floors = []; this.floor = null; this.route = null; this.scale = 0.5; this.picking = false;
-    $("#zoom-in").onclick = () => this.zoom(1.3);
-    $("#zoom-out").onclick = () => this.zoom(1 / 1.3);
-    $("#pick-here").onclick = () => this.togglePick();
-    $("#map-canvas").addEventListener("click", (e) => this.onMapClick(e));
-    $("#route-form").addEventListener("submit", (e) => { e.preventDefault(); this.buildFromForm(); });
+  toast(msg) {
+    const el = $("#app-toast");
+    el.textContent = msg;
+    el.classList.remove("hidden");
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
   }
-  init(floors, places) {
-    this.floors = floors.sort((a, b) => a.level_index - b.level_index);
-    $("#floor-tabs").innerHTML = this.floors.map((f) => `<button data-floor="${f.id}">Этаж ${f.level_index + 1}</button>`).join("");
-    $("#floor-tabs").onclick = (e) => { const b = e.target.closest("button"); if (b) this.show(b.dataset.floor); };
-    const options = places.filter((p) => p.routable && !["elevator", "stairs_or_escalator"].includes(p.category))
-      .sort((a, b) => a.floor_id.localeCompare(b.floor_id) || a.name.localeCompare(b.name, "ru"));
-    $("#route-to").innerHTML = this.groupOptions(options);
-    this.show(this.floors[0].id);
+
+  async init() {
+    this._bindEvents();
+    this.applyTranslations();
+    await this._loadStaticTerminalAndInfo();
+    await this._loadAirports();
+    await this.loadBoardForAirport(this.selectedAirport);
+    this._checkHealth();
+    this._initChatGreeting();
+
+    setInterval(() => this._refreshUiLiveTick(), 5000);
+    setInterval(() => this._pollLiveAdsb(), 20000);
   }
-  groupOptions(places) {
+
+  _bindEvents() {
+    $("#main-nav").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-view]");
+      if (btn) this.switchView(btn.dataset.view);
+    });
+
+    $("#lang-switcher").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-lang]");
+      if (b) {
+        this.setLanguage(b.dataset.lang);
+        this.toast(b.dataset.lang === "ja" ? "言語を日本語に切り替えました" : "Language switched to English");
+      }
+    });
+
+    $("#global-airport-select").addEventListener("change", (e) => {
+      this.selectAirportHub(e.target.value);
+    });
+    $("#flights-hub-select").addEventListener("change", (e) => {
+      this.selectAirportHub(e.target.value);
+    });
+    $("#mobile-airport-select")?.addEventListener("change", (e) => {
+      this.selectAirportHub(e.target.value);
+    });
+
+    $("#wheelchair-btn").addEventListener("click", () => {
+      this.wheelchair = !this.wheelchair;
+      $("#wheelchair-btn").classList.toggle("active", this.wheelchair);
+      this.toast(
+        this.lang === "ja"
+          ? (this.wheelchair ? "バリアフリールート（エレベーター優先）を有効にしました" : "通常ルートモードに戻しました")
+          : (this.wheelchair ? "Step-free accessible routing enabled" : "Standard routing enabled")
+      );
+    });
+
+    $("#refresh-board-btn").addEventListener("click", async () => {
+      this.toast(this.lang === "ja" ? `${this.selectedAirport} を更新中…` : `Refreshing ${this.selectedAirport}…`);
+      try {
+        await this.apiPost(`/api/flights/refresh?airport=${encodeURIComponent(this.selectedAirport)}&source=auto`);
+        await this.loadBoardForAirport(this.selectedAirport);
+        this.toast(this.lang === "ja" ? `${this.selectedAirport} を更新しました` : `${this.selectedAirport} board updated`);
+      } catch (err) {
+        this.toast(`Error: ${err.message}`);
+      }
+    });
+
+    $("#settings-toggle-btn").addEventListener("click", () => {
+      $("#settings-popover").classList.toggle("hidden");
+    });
+    $("#close-settings-btn").addEventListener("click", () => {
+      $("#settings-popover").classList.add("hidden");
+    });
+    $("#account-toggle-btn").addEventListener("click", () => {
+      this.boardOnlySaved = true;
+      $("#flights-saved-only-btn").classList.add("active");
+      this.switchView("flights");
+    });
+
+    $("#home-fav-search").addEventListener("input", (e) => {
+      this.homeSearchQuery = e.target.value;
+      $("#home-search-clear").classList.toggle("hidden", !this.homeSearchQuery);
+      this.renderHomeFavourites();
+    });
+    $("#home-search-clear").addEventListener("click", () => {
+      this.homeSearchQuery = "";
+      $("#home-fav-search").value = "";
+      $("#home-search-clear").classList.add("hidden");
+      this.renderHomeFavourites();
+    });
+    $("#home-search-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      this.redirectToFlightsSearch(this.homeSearchQuery.trim());
+    });
+
+    $("#fav-expand-btn").addEventListener("click", () => {
+      this.favExpanded = !this.favExpanded;
+      this.renderHomeFavourites();
+    });
+
+    $("#bento-map-btn").addEventListener("click", () => {
+      this.poiCat = "all";
+      this.switchView("map");
+    });
+    $("#bento-security-btn").addEventListener("click", () => {
+      this.poiCat = "needs";
+      this.switchView("map");
+    });
+    $("#bento-food-btn").addEventListener("click", () => {
+      this.poiCat = "food";
+      this.switchView("map");
+    });
+    $("#bento-ai-btn").addEventListener("click", () => {
+      const f = this.getCurrentFlight();
+      if (f) this.aiBoundFlightId = f.flightId;
+      this.switchView("ai");
+    });
+
+    $("#open-full-tracker-btn").addEventListener("click", () => this.switchView("tracker"));
+    $("#home-map-pin-btn").addEventListener("click", () => {
+      this.homeMap.fitRoute("route");
+      this.homeMap.triggerPreviewSweep();
+    });
+    $("#home-see-all-deps").addEventListener("click", () => {
+      this.boardDir = "departure";
+      this.switchView("flights");
+    });
+
+    $("#tracker-back-btn").addEventListener("click", () => this.switchView("home"));
+    $("#tracker-flight-selector-btn").addEventListener("click", () => {
+      $("#tracker-flight-dropdown").classList.toggle("hidden");
+    });
+    $("#tracker-chat-btn").addEventListener("click", () => {
+      const f = this.getCurrentFlight();
+      if (f) this.aiBoundFlightId = f.flightId;
+      this.switchView("ai");
+    });
+    $("#tracker-bookmark-btn").addEventListener("click", () => {
+      const f = this.getCurrentFlight();
+      if (f) this.toggleSaveFlight(f.uid);
+    });
+
+    $("#tracker-pin-btn").addEventListener("click", () => {
+      if (this.trackerAirportMode) this.setTrackerAirportMode(false);
+      this.trackerMap.fitRoute("route");
+      this.trackerMap.triggerPreviewSweep();
+    });
+
+    $("#tracker-burger-btn").addEventListener("click", () => {
+      this.setTrackerAirportMode(!this.trackerAirportMode);
+    });
+
+    $("#tracker-zone-carousel").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-zone]");
+      if (!btn) return;
+      this.trackerActiveZone = btn.dataset.zone;
+      $$("#tracker-zone-carousel button").forEach((b) => b.classList.toggle("active", b === btn));
+      this.renderInlineTrackerTerminal();
+    });
+
+    $("#card-departure").addEventListener("click", () => {
+      this.setTrackerAirportMode(false);
+      this.trackerMap.fitRoute("origin");
+    });
+    $("#card-arrival").addEventListener("click", () => {
+      this.setTrackerAirportMode(false);
+      this.trackerMap.fitRoute("dest");
+    });
+
+    $("#flights-search-input").addEventListener("input", (e) => {
+      this.boardSearchQuery = e.target.value;
+      $("#flights-search-clear").classList.toggle("hidden", !this.boardSearchQuery);
+      this.renderFlightsBoard();
+    });
+    $("#flights-search-clear").addEventListener("click", () => {
+      this.boardSearchQuery = "";
+      $("#flights-search-input").value = "";
+      $("#flights-search-clear").classList.add("hidden");
+      this.renderFlightsBoard();
+    });
+    $("#flights-saved-only-btn").addEventListener("click", () => {
+      this.boardOnlySaved = !this.boardOnlySaved;
+      $("#flights-saved-only-btn").classList.toggle("active", this.boardOnlySaved);
+      this.renderFlightsBoard();
+    });
+    $("#flights-dir-chips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-dir]");
+      if (!btn) return;
+      this.boardDir = btn.dataset.dir;
+      $$("#flights-dir-chips button").forEach((b) => b.classList.toggle("active", b === btn));
+      this.renderFlightsBoard();
+    });
+
+    $("#poi-category-chips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cat]");
+      if (!btn) return;
+      this.poiCat = btn.dataset.cat;
+      $$("#poi-category-chips button").forEach((b) => b.classList.toggle("active", b === btn));
+      this.renderTerminalMap();
+    });
+    $("#term-zoom-in").addEventListener("click", () => {
+      this.termScale = Math.min(1.6, this.termScale * 1.25);
+      this.renderTerminalMap();
+    });
+    $("#term-zoom-out").addEventListener("click", () => {
+      this.termScale = Math.max(0.28, this.termScale / 1.25);
+      this.renderTerminalMap();
+    });
+    $("#term-pick-loc").addEventListener("click", () => {
+      this.pickingLocation = !this.pickingLocation;
+      $("#term-pick-loc").classList.toggle("active", this.pickingLocation);
+      $("#terminal-canvas").classList.toggle("picking", this.pickingLocation);
+    });
+    $("#terminal-canvas").addEventListener("click", (e) => {
+      if (!this.pickingLocation) return;
+      const rect = $("#terminal-canvas").getBoundingClientRect();
+      const x = Math.round((e.clientX - rect.left) / this.currentTermScale);
+      const y = Math.round((e.clientY - rect.top) / this.currentTermScale);
+      this.userLocation = { floor: this.activeFloorId, x, y };
+      this.pickingLocation = false;
+      $("#term-pick-loc").classList.remove("active");
+      $("#terminal-canvas").classList.remove("picking");
+      this.renderTerminalMap();
+      this.toast(this.lang === "ja" ? "現在地を更新しました" : "Your map position has been updated");
+    });
+    $("#route-from-select").addEventListener("change", (e) => {
+      if (e.target.value) this.userLocation = { placeId: e.target.value };
+      this.renderTerminalMap();
+    });
+    $("#user-location-select").addEventListener("change", (e) => {
+      if (e.target.value) {
+        this.userLocation = { placeId: e.target.value };
+        $("#route-from-select").value = e.target.value;
+        this.renderTerminalMap();
+      }
+    });
+    $("#terminal-route-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const toId = $("#route-to-select").value;
+      const via = $$(".via-checks input:checked").map((i) => i.value);
+      this.buildTerminalRoute(toId, via);
+    });
+
+    $("#ai-detach-btn").addEventListener("click", () => {
+      this.aiBoundFlightId = null;
+      this.renderAiBoundBanner();
+    });
+    $("#ai-chat-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const txt = $("#ai-chat-input").value.trim();
+      if (txt) this.sendChatMessage(txt);
+    });
+  }
+
+  async _loadAirports() {
+    try {
+      this.airports = await this.apiGet("/api/airports");
+    } catch (_) {
+      this.airports = [{ icao: "LZIB", iata: "BTS", city: "Bratislava", name: "Bratislava Airport", timezone: "Europe/Bratislava" }];
+    }
+    const optsHtml = this.airports
+      .map((a) => `<option value="${esc(a.icao)}">${esc(a.icao)} • ${esc(a.city)} (${esc(a.iata)})</option>`)
+      .join("");
+    $("#global-airport-select").innerHTML = optsHtml;
+    $("#flights-hub-select").innerHTML = optsHtml;
+    if ($("#mobile-airport-select")) $("#mobile-airport-select").innerHTML = optsHtml;
+    $("#global-airport-select").value = this.selectedAirport;
+    $("#flights-hub-select").value = this.selectedAirport;
+    if ($("#mobile-airport-select")) $("#mobile-airport-select").value = this.selectedAirport;
+
+    $("#settings-hub-pills").innerHTML = this.airports
+      .map((a) => `<button class="hub-pill ${a.icao === this.selectedAirport ? "active" : ""}" data-hub="${esc(a.icao)}">${esc(a.iata)} (${esc(a.icao)})</button>`)
+      .join("");
+    $("#settings-hub-pills").onclick = (e) => {
+      const b = e.target.closest("[data-hub]");
+      if (b) {
+        this.selectAirportHub(b.dataset.hub);
+        $("#settings-popover").classList.add("hidden");
+      }
+    };
+  }
+
+  _renderFloorButtons() {
+    if (!this.floors.length) return;
+    const dict = this.t();
+    $("#floor-tabs").innerHTML = this.floors
+      .map((f) => `<button data-floor="${esc(f.id)}" class="${f.id === this.activeFloorId ? "active" : ""}">${esc(dict.floor_n(f.level_index + 1))}</button>`)
+      .join("");
+    $("#floor-tabs").onclick = (e) => {
+      const b = e.target.closest("[data-floor]");
+      if (b) {
+        this.activeFloorId = b.dataset.floor;
+        this.renderTerminalMap();
+      }
+    };
+  }
+
+  async _loadStaticTerminalAndInfo() {
+    try {
+      const [airportData, allPlaces, infoTopics] = await Promise.all([
+        this.apiGet("/api/airport"),
+        this.apiGet("/api/places"),
+        this.apiGet("/api/info"),
+      ]);
+      this.floors = (airportData.floors || []).sort((a, b) => a.level_index - b.level_index);
+      this.places = allPlaces || [];
+      if (this.floors.length) this.activeFloorId = this.floors[0].id;
+      this._renderFloorButtons();
+
+      const routable = this.places.filter((p) => p.routable && !["elevator", "stairs_or_escalator"].includes(p.category));
+      const groupedHtml = this._groupPlacesOptions(routable);
+      $("#route-from-select").innerHTML = groupedHtml;
+      $("#route-to-select").innerHTML = groupedHtml;
+      $("#user-location-select").innerHTML = groupedHtml;
+      $("#route-from-select").value = "f1:33_counter_e";
+      $("#user-location-select").value = "f1:33_counter_e";
+
+      $("#official-info-list").innerHTML = (infoTopics || [])
+        .map((t) => `<details class="info-topic-item">
+          <summary>${esc(t.title)}</summary>
+          <p>${esc(t.text)}</p>
+          ${t.sources?.length ? `<div class="chat-sources">${t.sources.map((s) => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>` : esc(s.title)).join(" · ")}</div>` : ""}
+        </details>`)
+        .join("");
+
+      this.renderTerminalMap();
+    } catch (err) {
+      console.warn("Terminal data load error:", err);
+    }
+  }
+
+  _groupPlacesOptions(places) {
     const byFloor = {};
     places.forEach((p) => (byFloor[p.floor_id] ||= []).push(p));
-    return Object.entries(byFloor).map(([floor, list]) =>
-      `<optgroup label="${esc(this.floorName(floor))}">${list.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("")}</optgroup>`).join("");
+    return Object.entries(byFloor)
+      .map(([fid, list]) => {
+        const floor = this.floors.find((x) => x.id === fid);
+        const label = floor ? `${this.t().floor_n(floor.level_index + 1)} — ${floor.name}` : fid;
+        const opts = list
+          .sort((a, b) => a.name.localeCompare(b.name, "en"))
+          .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)
+          .join("");
+        return `<optgroup label="${esc(label)}">${opts}</optgroup>`;
+      })
+      .join("");
   }
-  floorName(id) { const f = this.floors.find((x) => x.id === id); return f ? f.name : id; }
-  floorShort(id) { const f = this.floors.find((x) => x.id === id); return f ? `этаж ${f.level_index + 1}` : id; }
 
-  show(floorId) {
-    this.floor = this.floors.find((f) => f.id === floorId);
-    document.querySelectorAll("#floor-tabs button").forEach((b) => {
-      b.classList.toggle("on", b.dataset.floor === floorId);
-      b.classList.toggle("has-route", !!this.route && this.route.floors.includes(b.dataset.floor));
+  async _checkHealth() {
+    try {
+      const h = await this.apiGet("/api/health");
+      const aiTxt = h.llm_ready
+        ? (this.lang === "ja" ? `準備完了 (${h.model})` : `Ready (${h.model})`)
+        : (this.lang === "ja" ? "オフライン (案内板は稼働中)" : "Offline (boards active)");
+      $("#settings-health-line").textContent = `Live • ${h.airport} (${h.flights} flights) • AI: ${aiTxt}`;
+    } catch (_) {
+      $("#settings-health-line").textContent = "Cannot reach /api/health";
+    }
+  }
+
+  async selectAirportHub(icao) {
+    this.selectedAirport = icao;
+    localStorage.setItem("gh_airport", icao);
+    $("#global-airport-select").value = icao;
+    $("#flights-hub-select").value = icao;
+    if ($("#mobile-airport-select")) $("#mobile-airport-select").value = icao;
+    $$("#settings-hub-pills .hub-pill").forEach((b) => b.classList.toggle("active", b.dataset.hub === icao));
+    await this.loadBoardForAirport(icao);
+    this.toast(this.lang === "ja" ? `空港を切り替えました: ${icao}` : `Switched airport: ${icao}`);
+  }
+
+  async loadBoardForAirport(icao) {
+    $("#sidebar-source-meta").textContent = this.lang === "ja" ? `${icao} を読み込み中…` : `Loading ${icao}…`;
+    const hub = this.airports.find((a) => a.icao === icao) || {
+      icao, iata: icao.slice(0, 3), city: icao, timezone: "Europe/Bratislava", lat: 48.1702, lon: 17.2127,
+    };
+
+    try {
+      const [rawFlights, stats] = await Promise.all([
+        this.apiGet(`/api/flights?airport=${encodeURIComponent(icao)}`),
+        this.apiGet(`/api/flights/stats?airport=${encodeURIComponent(icao)}`),
+      ]);
+      this.stats = stats;
+      this.flights = rawFlights.map((f, idx) => this._normalizeFlight(f, hub, idx));
+      $("#sidebar-source-meta").textContent = `Live • ${stats.source || "Gateway Server"}`;
+
+      if (!this.flights.some((f) => f.uid === this.currentFlightUid)) {
+        const deps = this.flights.filter((f) => f.direction === "departure");
+        const hero =
+          deps.find((f) => ["Boarding", "Gate Closed", "In Flight"].includes(f.eval.statusKey)) ||
+          deps.find((f) => f.eval.state === "START" && f.eval.statusKey !== "Cancelled") ||
+          this.flights[0];
+        if (hero) this.currentFlightUid = hero.uid;
+      }
+
+      if (!this.flights.some((f) => this.savedUids.has(f.uid))) {
+        const deps = this.flights.filter((f) => f.direction === "departure" && f.uid !== this.currentFlightUid && f.eval.state !== "END");
+        const pool = deps.length >= 5 ? deps : this.flights.filter((f) => f.uid !== this.currentFlightUid);
+        pool.slice(0, 5).forEach((f) => this.savedUids.add(f.uid));
+        this._persistSaved();
+      }
+
+      this.renderAll();
+      this._pollLiveAdsb();
+    } catch (err) {
+      $("#sidebar-source-meta").textContent = `Offline: ${err.message}`;
+      this.toast(`Server error: ${err.message}`);
+    }
+  }
+
+  _normalizeFlight(raw, hub, idx) {
+    const dir = raw.type === "arrival" ? "arrival" : "departure";
+    const tz = hub.timezone || "Europe/Bratislava";
+    const fmtHhMm = (iso) => {
+      if (!iso) return null;
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime())
+        ? null
+        : d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: tz });
+    };
+
+    const origLat = raw.origin_lat ?? (dir === "departure" ? hub.lat : 50.0379);
+    const origLon = raw.origin_lon ?? (dir === "departure" ? hub.lon : 8.5622);
+    const destLat = raw.destination_lat ?? (dir === "arrival" ? hub.lat : 50.0379);
+    const destLon = raw.destination_lon ?? (dir === "arrival" ? hub.lon : 8.5622);
+    const distKm = Math.max(40, Math.round(FlightGeo.haversineKm({ lat: origLat, lon: origLon }, { lat: destLat, lon: destLon })));
+    const spec = FlightGeo.pickAircraftSpec(distKm, raw.flight_id);
+    const estDurMin = Math.max(35, Math.round((distKm / spec.speedKmh) * 60 + 22));
+    const durationMin = Math.max(30, raw.duration_minutes || estDurMin);
+
+    const expDate = raw.expected ? new Date(raw.expected) : new Date(raw.scheduled);
+    const depDate = dir === "departure" ? expDate : new Date(expDate.getTime() - durationMin * 60000);
+    const arrDate = dir === "departure" ? new Date(expDate.getTime() + durationMin * 60000) : expDate;
+
+    const depTime = fmtHhMm(depDate.toISOString()) || "12:00";
+    const arrTime = fmtHhMm(arrDate.toISOString()) || "14:00";
+    const boardingTime = fmtHhMm(raw.boarding_start) || fmtHhMm(new Date(depDate.getTime() - 40 * 60000).toISOString()) || "11:20";
+
+    const origIata = (raw.origin_iata || (dir === "departure" ? hub.iata : raw.origin.slice(0, 3))).toUpperCase();
+    const destIata = (raw.destination_iata || (dir === "arrival" ? hub.iata : raw.destination.slice(0, 3))).toUpperCase();
+    const gateClean = (raw.gate || raw.belt || "—").replace(/^Gate\s+/i, "").replace(/^Belt\s+/i, "").trim() || "—";
+
+    const h = Math.floor(durationMin / 60);
+    const m = durationMin % 60;
+    const durText = h > 0 ? `${h}h ${m}m` : `${m}m flight`;
+    const delayMin = Math.max(0, raw.delay_minutes || 0);
+
+    const fObj = {
+      uid: `${hub.icao}_${dir}_${raw.flight_id}`,
+      hubIcao: hub.icao,
+      hubIata: hub.iata,
+      flightId: raw.flight_id,
+      direction: dir,
+      code: `${origIata}-${destIata}`,
+      originIata: origIata,
+      destIata: destIata,
+      originCity: raw.origin || hub.city,
+      destCity: raw.destination || "Destination",
+      airline: raw.airline || "Airline",
+      depTime,
+      arrTime,
+      boardingTime,
+      durationMin,
+      durText,
+      delayMin,
+      delayLabel: raw.status === "cancelled" ? "Cancelled" : delayMin > 0 ? `+${delayMin}m delay` : durText,
+      isDelayed: delayMin > 0 || raw.status === "delayed" || raw.status === "cancelled",
+      gate: gateClean,
+      gatePlaceId: raw.gate_place_id || raw.belt_place_id || null,
+      icao24: raw.icao24 || "",
+      originLat: origLat,
+      originLon: origLon,
+      destLat: destLat,
+      destLon: destLon,
+      distKm,
+      aircraftModel: spec.model,
+      cruiseSpeedKmh: spec.speedKmh,
+      cruiseAltM: spec.altM,
+      timezone: tz,
+      tzShort: tz.includes("London") ? "GMT" : tz.includes("Athens") ? "EET" : "CET",
+      rawStatus: raw.status || "on_time",
+      liveStatus: Boolean(raw.live_status),
+      secWait: `${((idx * 3 + raw.flight_id.length) % 7) + 4} min`,
+    };
+    fObj.eval = FlightGeo.evaluateLiveFlight(fObj);
+    return fObj;
+  }
+
+  _refreshUiLiveTick() {
+    if (!this.flights.length) return;
+    this.flights.forEach((f) => {
+      f.eval = FlightGeo.evaluateLiveFlight(f);
     });
-    $("#map-image").src = this.floor.image_url;
-    $("#map-overlay").setAttribute("viewBox", `0 0 ${this.floor.width_px} ${this.floor.height_px}`);
-    this.applyScale(); this.draw();
-    const leg = this.route && this.route.legs.find((l) => l.floor_id === floorId);
-    if (leg) requestAnimationFrame(() => this.scrollTo(leg.points[Math.floor(leg.points.length / 2)]));
+    if (this.activeView === "home") {
+      this.renderHomeHero();
+      this.renderHomeFavourites();
+    } else if (this.activeView === "tracker") {
+      this.renderTrackerInfoCards();
+    }
   }
-  zoom(k) { this.scale = Math.min(1.5, Math.max(0.25, this.scale * k)); this.applyScale(); }
-  applyScale() {
-    const fit = 260 / this.floor.height_px;
-    const s = Math.max(this.scale, fit);
-    $("#map-canvas").style.width = `${this.floor.width_px * s}px`;
-    $("#map-canvas").style.height = `${this.floor.height_px * s}px`;
-    this.currentScale = s;
+
+  async _pollLiveAdsb() {
+    const f = this.getCurrentFlight();
+    if (!f || !f.icao24) return;
+    try {
+      const state = await this.apiGet(`/api/opensky/state/${encodeURIComponent(f.icao24)}`);
+      if (state && state.latitude != null && state.longitude != null) {
+        this.homeMap.liveAdsb = state;
+        this.trackerMap.liveAdsb = state;
+      }
+    } catch (_) {}
   }
-  togglePick() {
-    this.picking = !this.picking;
-    $("#pick-here").classList.toggle("on", this.picking);
-    $("#map-canvas").classList.toggle("picking", this.picking);
+
+  getCurrentFlight() {
+    return this.flights.find((f) => f.uid === this.currentFlightUid) || this.flights[0] || null;
   }
-  onMapClick(e) {
-    if (!this.picking) return;
-    const rect = $("#map-canvas").getBoundingClientRect();
-    const x = Math.round((e.clientX - rect.left) / this.currentScale), y = Math.round((e.clientY - rect.top) / this.currentScale);
-    this.app.store.set({ location: { floor: this.floor.id, x, y } });
-    this.togglePick(); this.draw();
+
+  selectFlight(uid, openTracker = true) {
+    this.currentFlightUid = uid;
+    localStorage.setItem("gh_flight_uid", uid);
+    $("#tracker-flight-dropdown").classList.add("hidden");
+    this.setTrackerAirportMode(false);
+    this.renderAll();
+    if (openTracker) this.switchView("tracker");
   }
-  draw() {
-    if (!this.floor) return;
-    const svg = $("#map-overlay"); let html = "";
-    const r = Math.max(10, this.floor.height_px / 40);
-    if (this.route) {
-      this.route.legs.filter((l) => l.floor_id === this.floor.id).forEach((leg) => {
-        html += `<polyline points="${leg.points.map((p) => p.join(",")).join(" ")}" fill="none" stroke="var(--route)" stroke-width="${r * 0.7}" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>`;
-        const [sx, sy] = leg.points[0], [ex, ey] = leg.points[leg.points.length - 1];
-        html += `<circle cx="${sx}" cy="${sy}" r="${r}" fill="#fff" stroke="var(--route)" stroke-width="${r / 2}"/>`;
-        html += `<circle cx="${ex}" cy="${ey}" r="${r * 1.2}" fill="var(--route)"/>`;
+
+  toggleSaveFlight(uid) {
+    if (this.savedUids.has(uid)) this.savedUids.delete(uid);
+    else this.savedUids.add(uid);
+    this._persistSaved();
+    this.renderAll();
+  }
+
+  _persistSaved() {
+    localStorage.setItem("gh_saved", JSON.stringify(Array.from(this.savedUids)));
+  }
+
+  redirectToFlightsSearch(query) {
+    this.boardSearchQuery = query;
+    this.boardOnlySaved = false;
+    $("#flights-saved-only-btn").classList.remove("active");
+    $("#flights-search-input").value = query;
+    $("#flights-search-clear").classList.toggle("hidden", !query);
+    this.boardDir = query ? "all" : "departure";
+    $$("#flights-dir-chips button").forEach((b) => b.classList.toggle("active", b.dataset.dir === this.boardDir));
+    this.switchView("flights");
+    if (query) $("#flights-search-input").focus();
+  }
+
+  switchView(viewName) {
+    this.activeView = viewName;
+    $$(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${viewName}`));
+    $$("#main-nav .nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === viewName));
+
+    const dict = this.t();
+    const titles = {
+      home: "GatewayHub",
+      tracker: dict.nav_card,
+      flights: `${dict.nav_flights} (${this.selectedAirport})`,
+      map: dict.nav_map,
+      ai: dict.nav_ai,
+    };
+    $("#page-heading").textContent = titles[viewName] || "GatewayHub";
+
+    const f = this.getCurrentFlight();
+    if (viewName === "home" && f) {
+      requestAnimationFrame(() => {
+        this.homeMap.setFlight(f, false);
+        this.homeMap.fitRoute("route");
       });
+    } else if (viewName === "tracker" && f) {
+      requestAnimationFrame(() => {
+        this.trackerMap.setFlight(f, true);
+        this.trackerMap.fitRoute("route");
+      });
+      this.renderTrackerView();
+    } else if (viewName === "flights") {
+      this.renderFlightsBoard();
+    } else if (viewName === "map") {
+      this.renderTerminalMap();
+    } else if (viewName === "ai") {
+      this.renderAiBoundBanner();
     }
-    const loc = this.app.store.state.location;
-    if (loc.floor === this.floor.id) html += `<circle cx="${loc.x}" cy="${loc.y}" r="${r}" fill="#1d6fe8" stroke="#fff" stroke-width="${r / 3}"/>`;
-    svg.innerHTML = html;
   }
-  async buildFromForm() {
-    const via = [...document.querySelectorAll(".via input:checked")].map((i) => i.value);
-    await this.buildRoute($("#route-to").value, via);
+
+  renderAll() {
+    const activeHubUids = new Set(this.flights.map((f) => f.uid));
+    const savedInHubCount = Array.from(this.savedUids).filter((id) => activeHubUids.has(id)).length;
+    $("#header-saved-count").textContent = String(savedInHubCount);
+
+    const f = this.getCurrentFlight();
+    if (f) {
+      this.homeMap.setFlight(f, false);
+      this.trackerMap.setFlight(f, false);
+    }
+
+    this.renderHomeHero();
+    this.renderHomeFavourites();
+    this.renderHomeMiniBoard();
+    this.renderTrackerView();
+    this.renderFlightsBoard();
+    this.renderAiBoundBanner();
   }
-  async buildRoute(toPlaceId, via = []) {
-    const params = new URLSearchParams({ to: toPlaceId, via: via.join(","), accessible: this.app.store.state.wheelchair, ...this.app.store.routeStart() });
-    $("#route-info").innerHTML = `<p class="fineprint">Строю маршрут…</p>`;
+
+  /* ------------------------------------------------------------------ HOME */
+  renderHomeHero() {
+    const f = this.getCurrentFlight();
+    if (!f) return;
+    const dict = this.t();
+
+    const statusCol =
+      f.eval.pillClass === "green" ? "#009e1b" : f.eval.pillClass === "orange" ? "#c25e00" : "#0866d6";
+
+    $("#home-hero-card").innerHTML = `
+      <div class="hero-top-row">
+        <div class="hero-title-group">
+          <span>${esc(dict.upcoming_flight)}</span>
+          <span class="hero-flight-no">• ${esc(f.flightId)}</span>
+        </div>
+        <div class="hero-status-group">
+          <span class="hero-status-text" style="color:${statusCol}">${esc(this.statusLabel(f))}</span>
+          <button type="button" class="hero-chat-mini" id="hero-inline-chat-btn" title="${esc(dict.nav_ai)}">${SVG_CHAT}</button>
+        </div>
+      </div>
+      <div class="hero-inner-pill" id="hero-open-tracker-pill">
+        <div class="hero-endpoint">
+          <div class="time">${esc(f.depTime)}</div>
+          <div class="iata">${esc(f.originIata)}</div>
+          <div class="city">${esc(f.originCity)}</div>
+        </div>
+        <div class="hero-mid-track">
+          <div class="track-dashed-line">${SVG_PLANE}</div>
+          <div class="hero-airline">${esc(f.airline)}</div>
+          <div class="hero-dur">${esc(f.delayLabel)}</div>
+        </div>
+        <div class="hero-endpoint right">
+          <div class="time">${esc(f.arrTime)}</div>
+          <div class="iata">${esc(f.destIata)}</div>
+          <div class="city">${esc(f.destCity)}</div>
+        </div>
+      </div>
+      <div class="hero-facts-row">
+        <div class="fact-chip">${esc(f.aircraftModel)}</div>
+        <div class="fact-chip">${f.distKm} km • Gate ${esc(f.gate)}</div>
+        <div class="fact-chip">${esc(dict.boarding_at)} ${esc(f.boardingTime)}</div>
+      </div>
+    `;
+
+    $("#hero-open-tracker-pill").onclick = () => this.switchView("tracker");
+    $("#hero-inline-chat-btn").onclick = () => {
+      this.aiBoundFlightId = f.flightId;
+      this.switchView("ai");
+    };
+
+    $("#home-radar-title").textContent = `${f.originCity} (${f.originIata}) → ${f.destCity} (${f.destIata})`;
+    $("#bento-map-kicker").textContent = `${f.hubIcao} • Terminal`;
+    $("#bento-map-sub").textContent = `Gate ${f.gate} • Walk route`;
+    $("#bento-sec-wait").textContent = f.secWait;
+    $("#bento-sec-sub").textContent = `${dict.boarding_at} ${f.boardingTime}`;
+    $("#bento-food-sub").textContent = `Near Gate ${f.gate} • Wi-Fi & Cafés`;
+    $("#bento-ai-sub").textContent = `${f.code} • ${dict.bento_ai_kicker}`;
+  }
+
+  renderHomeFavourites() {
+    const dict = this.t();
+    const savedFlights = this.flights.filter((f) => this.savedUids.has(f.uid));
+    const q = this.homeSearchQuery.trim().toLowerCase();
+    const filtered = q
+      ? savedFlights.filter((f) =>
+          [f.code, f.flightId, f.originCity, f.destCity, f.airline, f.originIata, f.destIata]
+            .some((v) => v.toLowerCase().includes(q))
+        )
+      : savedFlights;
+
+    $("#fav-card-title").textContent = q ? `${dict.fav_matching} "${this.homeSearchQuery.trim()}":` : dict.fav_title;
+    $("#fav-card-count").textContent = q ? `${filtered.length}/${savedFlights.length}` : `${savedFlights.length} ${dict.saved_count_suffix}`;
+
+    const listEl = $("#home-fav-list");
+    const expandBtn = $("#fav-expand-btn");
+
+    if (!filtered.length) {
+      expandBtn.classList.add("hidden");
+      listEl.innerHTML = `
+        <div class="fav-empty-box">
+          <div>${esc(q ? dict.no_fav_match : dict.no_fav_yet)}</div>
+          <button type="button" id="fav-search-all-btn">${esc(dict.search_all_cta)}</button>
+        </div>
+      `;
+      $("#fav-search-all-btn").onclick = () => this.redirectToFlightsSearch(this.homeSearchQuery.trim());
+      return;
+    }
+
+    const visible = q || this.favExpanded ? filtered : filtered.slice(0, 3);
+    listEl.innerHTML = visible
+      .map((f) => {
+        const col = f.eval.pillClass === "green" ? "#009e1b" : f.eval.pillClass === "orange" ? "#b85d00" : "#0866d6";
+        return `<div class="fav-row-pill" data-uid="${esc(f.uid)}">
+          <div class="fav-ep"><div class="t">${esc(f.depTime)}</div><div class="c">${esc(f.originIata)}</div></div>
+          <div class="fav-mid">
+            <div class="fav-dots"></div>
+            <div class="fav-status" style="color:${col}">${esc(f.flightId)} • ${esc(this.statusLabel(f))}</div>
+          </div>
+          <div class="fav-ep right"><div class="t">${esc(f.arrTime)}</div><div class="c">${esc(f.destIata)}</div></div>
+        </div>`;
+      })
+      .join("");
+
+    listEl.onclick = (e) => {
+      const row = e.target.closest("[data-uid]");
+      if (row) this.selectFlight(row.dataset.uid, true);
+    };
+
+    if (!q && filtered.length > 3) {
+      expandBtn.classList.remove("hidden");
+      expandBtn.textContent = this.favExpanded ? dict.show_less : dict.and_more(filtered.length - 3);
+    } else {
+      expandBtn.classList.add("hidden");
+    }
+  }
+
+  renderHomeMiniBoard() {
+    const deps = this.flights.filter((f) => f.direction === "departure").slice(0, 12);
+    $("#home-mini-board").innerHTML = deps
+      .map((f) => `<div class="mini-dep-row" data-uid="${esc(f.uid)}">
+        <span class="m-time">${esc(f.depTime)}</span>
+        <span class="m-id">${esc(f.flightId)}</span>
+        <span class="m-city">${esc(f.destCity)} (${esc(f.destIata)})</span>
+        <span class="m-gate">Gate ${esc(f.gate)}</span>
+        <span class="status-pill ${f.eval.pillClass}">${esc(this.statusLabel(f))}</span>
+      </div>`)
+      .join("");
+    $("#home-mini-board").onclick = (e) => {
+      const r = e.target.closest("[data-uid]");
+      if (r) this.selectFlight(r.dataset.uid, true);
+    };
+  }
+
+  /* --------------------------------------------------------------- TRACKER */
+  setTrackerAirportMode(enabled) {
+    this.trackerAirportMode = enabled;
+    $("#tracker-zone-carousel").classList.toggle("hidden", !enabled);
+    $("#tracker-terminal-layer").classList.toggle("hidden", !enabled);
+    $("#tracker-burger-btn").classList.toggle("active", enabled);
+    if (enabled) this.renderInlineTrackerTerminal();
+  }
+
+  async renderInlineTrackerTerminal() {
+    const f = this.getCurrentFlight();
+    if (!f || !this.floors.length) return;
+    const dict = this.t();
+    const hudFn = dict.zone_hud[this.trackerActiveZone];
+    $("#inline-zone-hud").textContent = hudFn ? hudFn(f) : dict.nav_map;
+
+    let targetPlace = null;
+    if (this.trackerActiveZone === "gate" && f.gatePlaceId) {
+      targetPlace = this.places.find((p) => p.id === f.gatePlaceId);
+    } else if (this.trackerActiveZone === "security") {
+      targetPlace = this.places.find((p) => p.category === "security" || p.name.toLowerCase().includes("security"));
+    } else if (this.trackerActiveZone === "help") {
+      targetPlace = this.places.find((p) => p.category === "info" || p.name.toLowerCase().includes("info"));
+    } else {
+      targetPlace = this.places.find((p) => p.id === "f1:33_counter_e") || this.places[0];
+    }
+
+    const floorId = targetPlace?.floor_id || (this.trackerActiveZone === "gate" ? "f3" : "f1");
+    const floor = this.floors.find((x) => x.id === floorId) || this.floors[0];
+    $("#inline-terminal-img").src = floor.image_url;
+    $("#inline-terminal-svg").setAttribute("viewBox", `0 0 ${floor.width_px} ${floor.height_px}`);
+
+    let svgHtml = "";
+    if (targetPlace && targetPlace.routable && targetPlace.id !== "f1:33_counter_e") {
+      try {
+        const route = await this.apiGet(
+          `/api/route?to=${encodeURIComponent(targetPlace.id)}&from_place=f1:33_counter_e&accessible=${this.wheelchair}`
+        );
+        const leg = route.legs.find((l) => l.floor_id === floor.id) || route.legs[route.legs.length - 1];
+        if (leg) {
+          const shownFloor = this.floors.find((x) => x.id === leg.floor_id) || floor;
+          $("#inline-terminal-img").src = shownFloor.image_url;
+          $("#inline-terminal-svg").setAttribute("viewBox", `0 0 ${shownFloor.width_px} ${shownFloor.height_px}`);
+          svgHtml += `<polyline points="${leg.points.map((p) => p.join(",")).join(" ")}" fill="none" stroke="#0a84ff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>`;
+          const [ex, ey] = leg.points[leg.points.length - 1];
+          svgHtml += `<circle cx="${ex}" cy="${ey}" r="22" fill="#f59e0b" stroke="#fff" stroke-width="6"/>`;
+        }
+      } catch (_) {
+        if (targetPlace.x != null) {
+          svgHtml += `<circle cx="${targetPlace.x}" cy="${targetPlace.y}" r="24" fill="#0a84ff" stroke="#fff" stroke-width="6"/>`;
+        }
+      }
+    } else if (targetPlace && targetPlace.x != null) {
+      svgHtml += `<circle cx="${targetPlace.x}" cy="${targetPlace.y}" r="24" fill="#0a84ff" stroke="#fff" stroke-width="6"/>`;
+    }
+    $("#inline-terminal-svg").innerHTML = svgHtml;
+  }
+
+  renderTrackerView() {
+    const f = this.getCurrentFlight();
+    if (!f) return;
+    const dict = this.t();
+
+    $("#tracker-pill-meta").textContent = `${f.hubIcao} • ${f.flightId}`;
+    $("#tracker-pill-code").textContent = f.code;
+    $("#tracker-bookmark-btn").classList.toggle("saved", this.savedUids.has(f.uid));
+
+    $("#tracker-flight-dropdown").innerHTML =
+      this.flights.slice(0, 25).map((item) => `
+        <button class="dd-flight-item ${item.uid === f.uid ? "active" : ""}" data-uid="${esc(item.uid)}">
+          <span><b>${esc(item.code)}</b> • ${esc(item.flightId)} (${esc(item.airline)})</span>
+          <span>${esc(item.depTime)}</span>
+        </button>
+      `).join("") +
+      `<button class="dd-flight-item" id="dd-open-all-flights" style="justify-content:center;color:#60a5fa;font-weight:700">${esc(dict.open_all_flights)}</button>`;
+
+    $("#tracker-flight-dropdown").onclick = (e) => {
+      if (e.target.closest("#dd-open-all-flights")) {
+        $("#tracker-flight-dropdown").classList.add("hidden");
+        this.switchView("flights");
+        return;
+      }
+      const item = e.target.closest("[data-uid]");
+      if (item) this.selectFlight(item.dataset.uid, false);
+    };
+
+    this.renderTrackerInfoCards();
+  }
+
+  renderTrackerInfoCards() {
+    const f = this.getCurrentFlight();
+    if (!f) return;
+    const dict = this.t();
+
+    $("#tr-dep-time").textContent = f.depTime;
+    $("#tr-delay-info").textContent = f.delayLabel;
+    $("#tr-gate-num").textContent = f.gate;
+    $("#tr-arr-time").textContent = f.arrTime;
+    $("#tr-tz-label").textContent = f.tzShort;
+    $("#tr-provider").textContent = f.airline;
+    $("#tr-status").textContent = this.statusLabel(f);
+    $("#tr-status").style.color =
+      f.eval.pillClass === "green" ? "#009e1b" : f.eval.pillClass === "orange" ? "#c96400" : "#0a84ff";
+
+    $("#tracker-telemetry-box").innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div>
+          <div style="font-size:15px;font-weight:700">${esc(f.originCity)} (${esc(f.originIata)}) → ${esc(f.destCity)} (${esc(f.destIata)})</div>
+          <div style="font-size:12px;color:var(--text-muted);margin-top:2px">${esc(f.aircraftModel)} • ${esc(dict.boarding_at)} ${esc(f.boardingTime)}</div>
+        </div>
+        ${f.gatePlaceId ? `<button class="pill-outline-btn" id="tr-build-gate-route">${esc(dict.route_to_gate(f.gate))}</button>` : ""}
+      </div>
+      <div class="tel-grid">
+        <div class="tel-stat"><div class="k">${esc(dict.distance)}</div><div class="v">${f.distKm} km</div></div>
+        <div class="tel-stat"><div class="k">${esc(dict.cruise_speed)}</div><div class="v">${f.cruiseSpeedKmh} km/h</div></div>
+        <div class="tel-stat"><div class="k">${esc(dict.altitude)}</div><div class="v">${f.cruiseAltM} m</div></div>
+      </div>
+    `;
+    $("#tr-build-gate-route")?.addEventListener("click", () => {
+      this.switchView("map");
+      this.buildTerminalRoute(f.gatePlaceId, []);
+    });
+  }
+
+  /* --------------------------------------------------------- FLIGHTS BOARD */
+  renderFlightsBoard() {
+    const dict = this.t();
+    const depsCount = this.flights.filter((f) => f.direction === "departure").length;
+    const arrsCount = this.flights.filter((f) => f.direction === "arrival").length;
+    $("#chip-dep").textContent = `${dict.departures} (${depsCount})`;
+    $("#chip-arr").textContent = `${dict.arrivals} (${arrsCount})`;
+    $("#chip-all").textContent = `${dict.all} (${this.flights.length})`;
+
+    const q = this.boardSearchQuery.trim().toLowerCase();
+    const filtered = this.flights.filter((f) => {
+      if (this.boardOnlySaved && !this.savedUids.has(f.uid)) return false;
+      if (this.boardDir !== "all" && f.direction !== this.boardDir) return false;
+      if (!q) return true;
+      return [f.code, f.flightId, f.airline, f.originCity, f.destCity, f.originIata, f.destIata, f.icao24]
+        .some((v) => (v || "").toLowerCase().includes(q));
+    });
+
+    const container = $("#flights-board-list");
+    if (!filtered.length) {
+      container.innerHTML = `<p class="muted-note" style="grid-column:1/-1;text-align:center;padding:36px">${esc(dict.no_flights_found)}</p>`;
+      return;
+    }
+
+    container.innerHTML = filtered
+      .map((f, idx) => {
+        const isSel = f.uid === this.currentFlightUid;
+        const isSaved = this.savedUids.has(f.uid);
+        const pPct = Math.round(f.eval.progress * 100);
+        const markerHtml = f.eval.state === "PLANE"
+          ? `<span class="fbc-plane" style="left:${Math.max(8, Math.min(92, pPct))}%">${SVG_PLANE}</span>`
+          : `<span class="fbc-dot" style="left:${f.eval.state === "END" ? "96%" : "4%"}"></span>`;
+
+        return `<div class="flight-board-card ${isSel ? "selected" : ""}" data-uid="${esc(f.uid)}" style="animation-delay:${Math.min(idx, 12) * 24}ms">
+          <div class="fbc-top">
+            <div class="fbc-left">
+              <span class="dir-tag ${f.direction === "departure" ? "dep" : "arr"}">${f.direction === "departure" ? "DEP" : "ARR"}</span>
+              <span class="fbc-code">${esc(f.code)}</span>
+              <span class="fbc-airline">${esc(f.airline)} • ${esc(f.flightId)}</span>
+            </div>
+            <div class="fbc-right">
+              <span class="status-pill ${f.eval.pillClass}">${esc(this.statusLabel(f))}</span>
+              <button type="button" class="save-star-btn ${isSaved ? "saved" : ""}" data-save="${esc(f.uid)}" title="Save">${SVG_BOOKMARK(isSaved)}</button>
+            </div>
+          </div>
+          <div class="fbc-track-pill">
+            <span>${esc(f.depTime)}</span>
+            <div class="fbc-track-bar">${markerHtml}</div>
+            <span>${esc(f.arrTime)}</span>
+          </div>
+          <div class="fbc-bottom">
+            <span>${esc(f.originCity)} (${esc(f.originIata)}) → ${esc(f.destCity)} (${esc(f.destIata)})</span>
+            <span class="fbc-gate-meta ${f.isDelayed ? "delayed" : ""}">Gate ${esc(f.gate)} • ${esc(f.delayLabel)}</span>
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    container.onclick = (e) => {
+      const saveBtn = e.target.closest("[data-save]");
+      if (saveBtn) {
+        e.stopPropagation();
+        this.toggleSaveFlight(saveBtn.dataset.save);
+        return;
+      }
+      const card = e.target.closest("[data-uid]");
+      if (card) this.selectFlight(card.dataset.uid, true);
+    };
+  }
+
+  /* ---------------------------------------------------------- TERMINAL MAP */
+  renderTerminalMap() {
+    if (!this.floors.length) return;
+    const floor = this.floors.find((f) => f.id === this.activeFloorId) || this.floors[0];
+
+    $$("#floor-tabs button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.floor === floor.id);
+      b.classList.toggle("has-route", Boolean(this.currentRoute && this.currentRoute.floors.includes(b.dataset.floor)));
+    });
+
+    $("#terminal-floor-img").src = floor.image_url;
+    $("#terminal-floor-svg").setAttribute("viewBox", `0 0 ${floor.width_px} ${floor.height_px}`);
+
+    const fit = 440 / floor.height_px;
+    this.currentTermScale = Math.max(fit, this.termScale);
+    $("#terminal-canvas").style.width = `${Math.round(floor.width_px * this.currentTermScale)}px`;
+    $("#terminal-canvas").style.height = `${Math.round(floor.height_px * this.currentTermScale)}px`;
+
+    let svg = "";
+    const r = Math.max(11, floor.height_px / 44);
+
+    const matchCat = (cat) => {
+      if (this.poiCat === "all") return true;
+      if (this.poiCat === "gate") return cat === "gate";
+      if (this.poiCat === "food") return ["cafe", "restaurant", "bar", "shop"].includes(cat);
+      if (this.poiCat === "needs") return ["toilet", "atm", "security", "info", "baggage_belt"].includes(cat);
+      return true;
+    };
+
+    this.places
+      .filter((p) => p.floor_id === floor.id && p.x != null && p.y != null && !["elevator", "stairs_or_escalator"].includes(p.category) && matchCat(p.category))
+      .forEach((p) => {
+        const col = p.category === "gate" ? "#38bdf8" : ["cafe", "restaurant", "bar"].includes(p.category) ? "#f59e0b" : "#a855f7";
+        svg += `<g class="poi-pin" data-place="${esc(p.id)}" style="cursor:pointer">
+          <circle cx="${p.x}" cy="${p.y}" r="${r * 0.78}" fill="${col}" stroke="#0b101b" stroke-width="3" opacity="0.9"/>
+        </g>`;
+      });
+
+    if (this.currentRoute) {
+      this.currentRoute.legs
+        .filter((l) => l.floor_id === floor.id)
+        .forEach((leg) => {
+          svg += `<polyline points="${leg.points.map((p) => p.join(",")).join(" ")}" fill="none" stroke="#f97316" stroke-width="${r * 0.72}" stroke-linecap="round" stroke-linejoin="round"/>`;
+          const [sx, sy] = leg.points[0];
+          const [ex, ey] = leg.points[leg.points.length - 1];
+          svg += `<circle cx="${sx}" cy="${sy}" r="${r}" fill="#fff" stroke="#f97316" stroke-width="${r * 0.45}"/>`;
+          svg += `<circle cx="${ex}" cy="${ey}" r="${r * 1.15}" fill="#f97316" stroke="#fff" stroke-width="4"/>`;
+        });
+    }
+
+    if (this.userLocation.floor === floor.id && this.userLocation.x != null) {
+      svg += `<circle cx="${this.userLocation.x}" cy="${this.userLocation.y}" r="${r}" fill="#0a84ff" stroke="#fff" stroke-width="4"/>`;
+    }
+
+    $("#terminal-floor-svg").innerHTML = svg;
+    $("#terminal-floor-svg").onclick = (e) => {
+      const g = e.target.closest("[data-place]");
+      if (g) {
+        $("#route-to-select").value = g.dataset.place;
+        this.buildTerminalRoute(g.dataset.place, []);
+      }
+    };
+  }
+
+  async buildTerminalRoute(toPlaceId, via = []) {
+    if (!toPlaceId) return;
+    const dict = this.t();
+    $("#route-to-select").value = toPlaceId;
+    const startParams = this.userLocation.placeId
+      ? { from_place: this.userLocation.placeId }
+      : { floor: this.userLocation.floor, x: this.userLocation.x, y: this.userLocation.y };
+
+    const qs = new URLSearchParams({
+      to: toPlaceId,
+      via: via.join(","),
+      accessible: String(this.wheelchair),
+      ...startParams,
+    });
+
+    $("#terminal-route-output").innerHTML = `<p class="muted-note">${esc(dict.building_route)}</p>`;
     try {
-      this.showRoute(await this.app.api.get(`/api/route?${params}`));
+      const route = await this.apiGet(`/api/route?${qs}`);
+      this.currentRoute = route;
+      this.activeFloorId = route.legs[0]?.floor_id || this.activeFloorId;
+      this.renderTerminalMap();
+
+      const stepsHtml = route.legs.map((leg) => `<li>${esc(this._formatRouteStep(leg))}</li>`).join("");
+      const visitedHtml = route.visited_places?.length
+        ? `<p class="muted-note">${esc(dict.stops_along)} <b>${route.visited_places.map((p) => esc(p.name)).join(", ")}</b></p>`
+        : "";
+      $("#terminal-route-output").innerHTML = `
+        <div style="font-size:15px;font-weight:700;color:#fff">${esc(dict.route_header)} ${esc(route.destination.name)}</div>
+        ${visitedHtml}
+        <ol class="route-steps-list">${stepsHtml}</ol>
+        ${route.warnings?.length ? `<p class="muted-note" style="color:#fbbf24;display:flex;align-items:center;gap:6px">${SVG_ALERT} <span>${route.warnings.map(esc).join("; ")}</span></p>` : ""}
+      `;
     } catch (err) {
-      this.route = null; this.draw();
-      $("#route-info").innerHTML = `<div class="card err">${esc(err.message)}</div>`;
+      this.currentRoute = null;
+      this.renderTerminalMap();
+      $("#terminal-route-output").innerHTML = `<p class="muted-note" style="color:#f87171">${esc(dict.route_failed)} ${esc(err.message)}</p>`;
     }
   }
-  showRoute(route) {
-    this.route = route;
-    $("#route-to").value = route.place_id;
-    const steps = route.legs.map((leg) => `<li>${esc(this.stepText(leg))}</li>`).join("");
-    const visited = route.visited_places.length ? `<p class="fineprint">По пути: ${route.visited_places.map((p) => esc(p.name)).join(", ")}</p>` : "";
-    $("#route-info").innerHTML = `<div class="card"><b>Маршрут: ${esc(route.destination.name)}</b>${visited}
-      <ol class="steps">${steps}</ol>
-      <p class="fineprint">Время в пути не указано: у карты нет масштаба.</p>
-      ${route.warnings.length ? `<details class="warn"><summary>Маршрут приблизительный (${route.warnings.length})</summary><ul>${route.warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul></details>` : ""}
-      <p class="fineprint">Источник: ${route.sources.map((s) => esc(s.title)).join(", ")}</p></div>`;
-    this.app.go("map");
-    this.show(route.legs[0].floor_id);
-  }
-  stepText(leg) {
-    const ins = leg.instruction, level = (id) => (this.floors.find((f) => f.id === id) || {}).level_index;
-    if (ins.arrive_by) return `${this.floorShort(leg.floor_id)}: выйдите у «${ins.from_connector}» и идите к «${ins.target}»`;
+
+  _formatRouteStep(leg) {
+    const dict = this.t();
+    const ins = leg.instruction || {};
+    const floor = this.floors.find((f) => f.id === leg.floor_id);
+    const fName = floor ? dict.floor_n(floor.level_index + 1) : leg.floor_id;
+    if (ins.arrive_by) return dict.step_arrive(fName, ins.from_connector, ins.target);
     if (ins.then_floor) {
-      const verb = level(ins.then_floor) > level(leg.floor_id) ? "поднимитесь" : "спуститесь";
-      return `Идите к «${ins.target}», затем ${verb} ${CONNECTOR[ins.connector] || ""} на ${this.floorShort(ins.then_floor)}`;
+      const nextF = this.floors.find((f) => f.id === ins.then_floor);
+      const nextLabel = nextF ? dict.floor_n(nextF.level_index + 1) : ins.then_floor;
+      const conn = ins.connector === "elevator" ? dict.conn_elevator : dict.conn_stairs;
+      return dict.step_transfer(fName, ins.target, conn, nextLabel);
     }
-    return `Идите к «${ins.target}»`;
+    return dict.step_walk(fName, ins.target);
   }
-  scrollTo([x, y]) {
-    const wrap = $("#map-wrap");
-    wrap.scrollLeft = x * this.currentScale - wrap.clientWidth / 2;
-    wrap.scrollTop = y * this.currentScale - wrap.clientHeight / 2;
-  }
-}
 
-/* ---------------------------------------------------------------- flight view */
-class FlightView {
-  constructor(app) {
-    this.app = app;
-    $("#flight-search").addEventListener("input", () => this.search());
-    $("#flight-results").addEventListener("click", (e) => {
-      const row = e.target.closest("[data-id]"); if (row) this.app.selectFlight(row.dataset.id);
-    });
+  /* ---------------------------------------------------------------- AI CHAT */
+  _renderSuggestions() {
+    $("#ai-suggestions").innerHTML = this.t().ai_suggestions.map((s) => `<button type="button">${esc(s)}</button>`).join("");
+    $("#ai-suggestions").onclick = (e) => {
+      if (e.target.tagName === "BUTTON") this.sendChatMessage(e.target.textContent);
+    };
   }
-  async render() {
-    const id = this.app.store.state.flightId;
-    $("#flight-picker").style.display = id ? "none" : "block";
-    if (!id) { $("#flight-card").innerHTML = `<p class="fineprint">Найдите свой рейс — тогда помощник будет знать ваш гейт и время посадки.</p>`; this.search(); return; }
-    try {
-      const f = await this.app.api.get(`/api/flights/${encodeURIComponent(id)}`);
-      $("#flight-card").innerHTML = this.card(f);
-      $("#fc-route-btn")?.addEventListener("click", () => this.app.map.buildRoute(f.gate_place_id || f.belt_place_id));
-      $("#fc-change").addEventListener("click", () => this.app.selectFlight(null));
-    } catch (err) {
-      $("#flight-card").innerHTML = `<div class="card err">${esc(err.message)}</div>`;
-      this.app.store.set({ flightId: null });
+
+  _initChatGreeting() {
+    this._renderSuggestions();
+    this._appendChatMsg("bot", esc(this.t().ai_greeting));
+  }
+
+  renderAiBoundBanner() {
+    const banner = $("#ai-bound-banner");
+    if (!this.aiBoundFlightId) {
+      banner.classList.add("hidden");
+      return;
     }
+    const f = this.flights.find((x) => x.flightId === this.aiBoundFlightId);
+    banner.classList.remove("hidden");
+    $("#ai-bound-text").textContent = f
+      ? `Flight Context: ${f.flightId} (${f.code} • Gate ${f.gate} • ${f.depTime})`
+      : `Flight Context: ${this.aiBoundFlightId}`;
   }
-  card(f) {
-    const dep = f.type === "departure", t = f.timing || {};
-    let timing = "";
-    if (dep && t.boarding_state === "not_started") timing = `Посадка начнётся через ${t.minutes_to_boarding_start} мин (в ${hhmm(f.boarding_start)})`;
-    else if (dep && t.boarding_state === "open") timing = `Идёт посадка — выход закроется через ${t.minutes_to_boarding_end} мин`;
-    else if (dep && t.boarding_state === "closed") timing = "Посадка закончилась";
-    else if (t.boarding_state === "cancelled") timing = "Рейс отменён — спросите помощника, что делать";
-    const place = dep ? f.gate : f.belt;
-    return `<div class="card">
-      <div class="fc-head"><div><div class="fc-id">${esc(f.flight_id)}</div><div class="fc-airline">${esc(f.airline)}</div></div>
-        <span class="badge ${f.status}">${STATUS[f.status] || f.status}</span></div>
-      <div class="fc-route">${esc(f.origin)} <span class="arrow">→</span> ${esc(f.destination)}</div>
-      <div class="fc-grid">
-        <div class="fc-cell"><div class="k">${dep ? "Вылет" : "Прилёт"} по расписанию</div><div class="v">${hhmm(f.scheduled)}</div></div>
-        <div class="fc-cell"><div class="k">Ожидается</div><div class="v">${hhmm(f.expected)}${f.delay_minutes ? ` <small>+${f.delay_minutes}</small>` : ""}</div></div>
-        <div class="fc-cell gate"><div class="k">${dep ? "Выход" : "Лента багажа"}</div><div class="v">${esc(place || "—")}</div></div>
-        <div class="fc-cell"><div class="k">${dep ? "Посадка" : "Страна"}</div><div class="v">${dep ? `${hhmm(f.boarding_start)}–${hhmm(f.boarding_end)}` : esc(f.country)}</div></div>
-      </div>
-      ${timing ? `<div class="fc-timing ${t.highlight_red ? "red" : ""}">${esc(timing)}</div>` : ""}
-      <div class="fc-buttons">
-        ${place && f.status !== "cancelled" ? `<button class="primary" id="fc-route-btn">Маршрут ${dep ? "до выхода" : "к ленте"}</button>` : ""}
-        <button class="ghost" id="fc-change">Другой рейс</button>
-      </div>
-      <p class="fineprint">Рейс и время — OpenSky (вчерашний день, перенесён на сегодня). Выход, задержка и посадка — демо-данные.</p>
-    </div>`;
-  }
-  async search() {
-    const q = $("#flight-search").value.trim();
-    const list = await this.app.api.get(`/api/flights?${new URLSearchParams(q ? { q } : { type: "departure" })}`);
-    const upcoming = list.filter((f) => q || !["departed", "landed"].includes(f.status)).slice(0, 30);
-    $("#flight-results").innerHTML = upcoming.map((f) => this.app.board.row(f)).join("") || `<p class="fineprint">Ничего не найдено</p>`;
-  }
-}
 
-/* ----------------------------------------------------------------- board view */
-class BoardView {
-  constructor(app) {
-    this.app = app; this.type = "departure"; this.showPast = false;
-    document.querySelectorAll(".seg button").forEach((b) => b.addEventListener("click", () => {
-      this.type = b.dataset.type;
-      document.querySelectorAll(".seg button").forEach((x) => x.classList.toggle("on", x === b));
-      this.render();
-    }));
-    $("#board-search").addEventListener("input", () => this.render());
-    $("#board-list").addEventListener("click", (e) => {
-      if (e.target.id === "show-past") { this.showPast = !this.showPast; this.render(); return; }
-      const row = e.target.closest("[data-id]"); if (row) this.app.selectFlight(row.dataset.id);
-    });
+  _appendChatMsg(role, html, extraClass = "") {
+    const div = document.createElement("div");
+    div.className = `chat-msg ${role} ${extraClass}`;
+    div.innerHTML = html;
+    const log = $("#ai-chat-log");
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    return div;
   }
-  row(f) {
-    const dep = f.type === "departure";
-    return `<div class="row" data-id="${esc(f.flight_id)}">
-      <div class="t">${hhmm(f.expected)}</div>
-      <div class="main"><div><b>${esc(dep ? f.destination : f.origin)}</b></div>
-        <div class="sub">${esc(f.flight_id)} · ${esc(f.airline)}${dep && f.gate ? ` · ${esc(f.gate)}` : ""}</div></div>
-      <span class="badge ${f.status}">${STATUS[f.status] || f.status}</span></div>`;
-  }
-  async render() {
-    const q = $("#board-search").value.trim();
-    const list = await this.app.api.get(`/api/flights?${new URLSearchParams({ type: this.type, ...(q ? { q } : {}) })}`);
-    const past = list.filter((f) => ["departed", "landed"].includes(f.status));
-    const shown = q || this.showPast ? list : list.filter((f) => !past.includes(f));
-    const toggle = past.length && !q ? `<button class="ghost" id="show-past">${this.showPast ? "Скрыть" : "Показать"} прошедшие (${past.length})</button>` : "";
-    $("#board-list").innerHTML = toggle + (shown.map((f) => this.row(f)).join("") || `<p class="fineprint">Нет рейсов</p>`);
-    const stats = await this.app.api.get("/api/flights/stats");
-    $("#board-meta").textContent = `Источник: ${stats.source || "—"}; обновлено ${stats.generated_at ? new Date(stats.generated_at).toLocaleString("ru-RU") : "—"}. Выходы, задержки и отмены — демо-данные.`;
-  }
-}
 
-/* ------------------------------------------------------------------ chat view */
-class ChatView {
-  constructor(app) {
-    this.app = app;
-    $("#chat-form").addEventListener("submit", (e) => { e.preventDefault(); this.send($("#chat-input").value); });
-    $("#suggestions").innerHTML = SUGGESTIONS.map((s) => `<button>${esc(s)}</button>`).join("");
-    $("#suggestions").addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") this.send(e.target.textContent); });
-    this.add("bot", "Здравствуйте! Я помощник аэропорта Братиславы. Спросите про рейс, услуги, правила досмотра или как пройти — отвечу и покажу источник.");
-  }
-  add(kind, html, extraClass = "") {
-    const el = document.createElement("div");
-    el.className = `msg ${kind} ${extraClass}`;
-    el.innerHTML = html;
-    $("#chat-log").appendChild(el);
-    $("#chat-log").scrollTop = $("#chat-log").scrollHeight;
-    return el;
-  }
-  async send(text) {
-    text = text.trim(); if (!text) return;
-    $("#chat-input").value = "";
-    this.add("user", esc(text));
-    const pending = this.add("bot", "Думаю…", "typing");
+  async sendChatMessage(text) {
+    const dict = this.t();
+    $("#ai-chat-input").value = "";
+    this._appendChatMsg("user", esc(text));
+    const pending = this._appendChatMsg("bot", esc(dict.ai_thinking));
+
+    const context = { needs: this.wheelchair ? ["wheelchair"] : [] };
+    const activeFlightId = this.aiBoundFlightId || this.getCurrentFlight()?.flightId;
+    if (activeFlightId) context.flight_id = activeFlightId;
+    if (this.userLocation.placeId) context.location_place_id = this.userLocation.placeId;
+    else if (this.userLocation.floor) {
+      Object.assign(context, { floor_id: this.userLocation.floor, x: this.userLocation.x, y: this.userLocation.y });
+    }
+
     try {
-      const reply = await this.app.api.post("/api/chat", { message: text, context: this.app.store.context() });
+      const reply = await this.apiPost("/api/chat", { message: text, context });
       pending.remove();
-      this.renderReply(reply);
+      let html = esc(reply.reply_text || "");
+      const acts = [];
+      if (reply.flight) {
+        acts.push(`<button data-chat-flight="${esc(reply.flight.flight_id)}">${SVG_TICKET} <span>${esc(dict.ai_open_flight(reply.flight.flight_id))}</span></button>`);
+      }
+      if (reply.routes?.length) {
+        acts.push(`<button data-chat-route="1">${SVG_MAP} <span>${esc(dict.ai_show_route)}</span></button>`);
+      }
+      if (acts.length) html += `<div class="chat-actions">${acts.join("")}</div>`;
+      if (reply.sources?.length) {
+        html += `<div class="chat-sources">${esc(dict.ai_sources)} ${reply.sources
+          .map((s) => (s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>` : esc(s.title)))
+          .join(" · ")}</div>`;
+      }
+      const msgEl = this._appendChatMsg("bot", html);
+      msgEl.querySelector("[data-chat-flight]")?.addEventListener("click", (ev) => {
+        const fid = ev.currentTarget.dataset.chatFlight;
+        const found = this.flights.find((x) => x.flightId.toLowerCase() === fid.toLowerCase());
+        if (found) this.selectFlight(found.uid, true);
+      });
+      msgEl.querySelector("[data-chat-route]")?.addEventListener("click", () => {
+        const lastRoute = reply.routes[reply.routes.length - 1];
+        this.currentRoute = lastRoute;
+        this.activeFloorId = lastRoute.legs[0]?.floor_id || this.activeFloorId;
+        this.switchView("map");
+      });
     } catch (err) {
       pending.remove();
-      const msg = err.code === "llm_unavailable"
-        ? "ИИ сейчас недоступен (не запущена Ollama). Табло, карточка рейса и маршруты работают и без него."
-        : `Не получилось ответить: ${err.message}`;
-      this.add("bot", esc(msg), "error");
+      const friendly = err.code === "llm_unavailable" ? dict.ai_offline : `Error: ${err.message}`;
+      this._appendChatMsg("bot", esc(friendly), "error");
     }
-  }
-  renderReply(r) {
-    let html = esc(r.reply_text);
-    if (r.demo_data) html += `<br><span class="demo">⚠ Выход, задержка и посадка — демо-данные</span>`;
-    const buttons = [];
-    if (r.flight) buttons.push(`<button data-act="flight" data-id="${esc(r.flight.flight_id)}">🎫 Рейс ${esc(r.flight.flight_id)}</button>`);
-    if (r.routes.length) buttons.push(`<button data-act="route">🗺️ Показать маршрут</button>`);
-    if (buttons.length) html += `<div class="actions">${buttons.join("")}</div>`;
-    if (r.sources.length) {
-      html += `<div class="sources">Источники: ${r.sources.map((s) => s.url
-        ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a>`
-        : esc(s.title)).join(" · ")}${r.sources.some((s) => s.checked) ? ` <br>проверено ${esc(r.sources.find((s) => s.checked).checked)}` : ""}</div>`;
-    }
-    const el = this.add("bot", html);
-    el.querySelector('[data-act="route"]')?.addEventListener("click", () =>
-      this.app.map.showRoute({ ...r.routes[r.routes.length - 1], sources: r.sources.filter((s) => s.id === "bts-terminal-map-2018") }));
-    el.querySelector('[data-act="flight"]')?.addEventListener("click", (e) => this.app.selectFlight(e.target.dataset.id));
   }
 }
 
-/* ------------------------------------------------------------------------ app */
-class App {
-  constructor() {
-    this.api = new Api(); this.store = new Store();
-    this.map = new MapView(this); this.flight = new FlightView(this);
-    this.board = new BoardView(this); this.chat = new ChatView(this);
-    document.querySelector(".tabs").addEventListener("click", (e) => {
-      const b = e.target.closest("button"); if (b) this.go(b.dataset.view);
-    });
-    $("#needs-chip").onclick = () => this.store.set({ wheelchair: !this.store.state.wheelchair });
-    $("#flight-chip").onclick = () => this.go("flight");
-    $("#location-select").onchange = (e) => this.store.set({ location: { placeId: e.target.value } });
-    this.store.onChange(() => this.syncContext());
-  }
-  async start() {
-    const [airport, places] = await Promise.all([this.api.get("/api/airport"), this.api.get("/api/places?routable=true")]);
-    this.map.init(airport.floors, places);
-    const starts = places.filter((p) => !["elevator", "stairs_or_escalator"].includes(p.category));
-    $("#location-select").innerHTML = `<option value="" hidden>Точка на карте</option>` + this.map.groupOptions(starts);
-    this.syncContext();
-  }
-  syncContext() {
-    const s = this.store.state;
-    $("#needs-chip").classList.toggle("on", s.wheelchair);
-    $("#flight-chip").textContent = s.flightId ? `✈ ${s.flightId}` : "Выбрать рейс";
-    $("#location-select").value = s.location.placeId || "";
-    this.map.draw?.();
-  }
-  selectFlight(id) {
-    this.store.set({ flightId: id });
-    $("#flight-search").value = "";
-    this.go("flight");
-  }
-  go(view) {
-    document.querySelectorAll(".view").forEach((v) => v.classList.toggle("active", v.id === `view-${view}`));
-    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.view === view));
-    if (view === "flight") this.flight.render();
-    if (view === "board") this.board.render();
-  }
-}
-
-new App().start().catch((err) => {
-  document.body.insertAdjacentHTML("afterbegin", `<p class="err" style="padding:12px">Сервер недоступен: ${esc(err.message)}</p>`);
+window.addEventListener("DOMContentLoaded", () => {
+  const app = new GatewayHubWebApp();
+  app.init();
 });

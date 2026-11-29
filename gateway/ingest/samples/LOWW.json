@@ -1,0 +1,461 @@
+{
+  "airport": {
+    "icao": "LOWW"
+  },
+  "query": {
+    "begin": 1795737600,
+    "end": 1795823999
+  },
+  "departures": [
+    {
+      "icao24": "7ad501",
+      "callsign": "AUA273",
+      "firstSeen": 1795738214,
+      "lastSeen": 1795742059,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "EDDF"
+    },
+    {
+      "icao24": "1d4e51",
+      "callsign": "AUA125",
+      "firstSeen": 1795741285,
+      "lastSeen": 1795746895,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LFPG"
+    },
+    {
+      "icao24": "7504d9",
+      "callsign": "AUA121",
+      "firstSeen": 1795744357,
+      "lastSeen": 1795751390,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LEBL"
+    },
+    {
+      "icao24": "2cfba1",
+      "callsign": "AUA212",
+      "firstSeen": 1795747428,
+      "lastSeen": 1795754108,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "ESSA"
+    },
+    {
+      "icao24": "d72816",
+      "callsign": "AUA765",
+      "firstSeen": 1795750500,
+      "lastSeen": 1795754268,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LSZH"
+    },
+    {
+      "icao24": "1ee5b0",
+      "callsign": "AUA255",
+      "firstSeen": 1795753571,
+      "lastSeen": 1795783762,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "KJFK"
+    },
+    {
+      "icao24": "5404d6",
+      "callsign": "AUA787",
+      "firstSeen": 1795756642,
+      "lastSeen": 1795760180,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "EPWA"
+    },
+    {
+      "icao24": "94f4f7",
+      "callsign": "RYR443",
+      "firstSeen": 1795759714,
+      "lastSeen": 1795766186,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "EGSS"
+    },
+    {
+      "icao24": "b4d0cd",
+      "callsign": "RYR119",
+      "firstSeen": 1795762785,
+      "lastSeen": 1795773082,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LEMG"
+    },
+    {
+      "icao24": "e36adb",
+      "callsign": "RYR284",
+      "firstSeen": 1795765857,
+      "lastSeen": 1795776878,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LPPT"
+    },
+    {
+      "icao24": "74f7c3",
+      "callsign": "RYR122",
+      "firstSeen": 1795768928,
+      "lastSeen": 1795775978,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LMML"
+    },
+    {
+      "icao24": "320afb",
+      "callsign": "WZZ715",
+      "firstSeen": 1795772000,
+      "lastSeen": 1795780450,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LTAI"
+    },
+    {
+      "icao24": "60cabe",
+      "callsign": "WZZ946",
+      "firstSeen": 1795775071,
+      "lastSeen": 1795788757,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "BIKF"
+    },
+    {
+      "icao24": "a63992",
+      "callsign": "DLH478",
+      "firstSeen": 1795778142,
+      "lastSeen": 1795781987,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "EDDF"
+    },
+    {
+      "icao24": "dfaca1",
+      "callsign": "BAW310",
+      "firstSeen": 1795781214,
+      "lastSeen": 1795787843,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "EGLL"
+    },
+    {
+      "icao24": "e92570",
+      "callsign": "UAE499",
+      "firstSeen": 1795784285,
+      "lastSeen": 1795803476,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "OMDB"
+    },
+    {
+      "icao24": "7c0a3a",
+      "callsign": "THY243",
+      "firstSeen": 1795787357,
+      "lastSeen": 1795793772,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LTFM"
+    },
+    {
+      "icao24": "cb85b4",
+      "callsign": "AUA794",
+      "firstSeen": 1795790428,
+      "lastSeen": 1795797057,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "EGLL"
+    },
+    {
+      "icao24": "bd0aca",
+      "callsign": "AUA233",
+      "firstSeen": 1795793500,
+      "lastSeen": 1795800148,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LGAV"
+    },
+    {
+      "icao24": "d449ec",
+      "callsign": "AUA885",
+      "firstSeen": 1795796571,
+      "lastSeen": 1795801092,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LIRF"
+    },
+    {
+      "icao24": "6ee4fa",
+      "callsign": "AUA889",
+      "firstSeen": 1795799642,
+      "lastSeen": 1795804577,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "EKCH"
+    },
+    {
+      "icao24": "d02cb8",
+      "callsign": "AUA721",
+      "firstSeen": 1795802714,
+      "lastSeen": 1795809129,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LTFM"
+    },
+    {
+      "icao24": "c97d4e",
+      "callsign": "AUA586",
+      "firstSeen": 1795805785,
+      "lastSeen": 1795817046,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LLBG"
+    },
+    {
+      "icao24": "685ca4",
+      "callsign": "AUA926",
+      "firstSeen": 1795808857,
+      "lastSeen": 1795813588,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LROP"
+    },
+    {
+      "icao24": "3331a1",
+      "callsign": "RYR841",
+      "firstSeen": 1795811928,
+      "lastSeen": 1795820381,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "EIDW"
+    },
+    {
+      "icao24": "fae295",
+      "callsign": "RYR450",
+      "firstSeen": 1795815000,
+      "lastSeen": 1795822410,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LEPA"
+    },
+    {
+      "icao24": "47a802",
+      "callsign": "RYR413",
+      "firstSeen": 1795818071,
+      "lastSeen": 1795824339,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LICC"
+    },
+    {
+      "icao24": "14e7f8",
+      "callsign": "RYR543",
+      "firstSeen": 1795821142,
+      "lastSeen": 1795830806,
+      "estDepartureAirport": "LOWW",
+      "estArrivalAirport": "LCPH"
+    }
+  ],
+  "arrivals": [
+    {
+      "icao24": "90fd0b",
+      "callsign": "AUA410",
+      "firstSeen": 1795733121,
+      "lastSeen": 1795739750,
+      "estDepartureAirport": "EGLL",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "8ec930",
+      "callsign": "AUA450",
+      "firstSeen": 1795736173,
+      "lastSeen": 1795742821,
+      "estDepartureAirport": "LGAV",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "b70ff3",
+      "callsign": "AUA393",
+      "firstSeen": 1795741371,
+      "lastSeen": 1795745892,
+      "estDepartureAirport": "LIRF",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "b86247",
+      "callsign": "AUA601",
+      "firstSeen": 1795744029,
+      "lastSeen": 1795748964,
+      "estDepartureAirport": "EKCH",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "cc4cf2",
+      "callsign": "AUA886",
+      "firstSeen": 1795745620,
+      "lastSeen": 1795752035,
+      "estDepartureAirport": "LTFM",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "0827ca",
+      "callsign": "AUA215",
+      "firstSeen": 1795743846,
+      "lastSeen": 1795755107,
+      "estDepartureAirport": "LLBG",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "95ab78",
+      "callsign": "AUA159",
+      "firstSeen": 1795753447,
+      "lastSeen": 1795758178,
+      "estDepartureAirport": "LROP",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "b46956",
+      "callsign": "RYR815",
+      "firstSeen": 1795752797,
+      "lastSeen": 1795761250,
+      "estDepartureAirport": "EIDW",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "1870fd",
+      "callsign": "RYR644",
+      "firstSeen": 1795756911,
+      "lastSeen": 1795764321,
+      "estDepartureAirport": "LEPA",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "de1777",
+      "callsign": "RYR766",
+      "firstSeen": 1795761124,
+      "lastSeen": 1795767392,
+      "estDepartureAirport": "LICC",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "660160",
+      "callsign": "RYR544",
+      "firstSeen": 1795760800,
+      "lastSeen": 1795770464,
+      "estDepartureAirport": "LCPH",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "03c9c8",
+      "callsign": "WZZ924",
+      "firstSeen": 1795763660,
+      "lastSeen": 1795773535,
+      "estDepartureAirport": "LCLK",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "9ac89f",
+      "callsign": "WZZ479",
+      "firstSeen": 1795770725,
+      "lastSeen": 1795776607,
+      "estDepartureAirport": "EVRA",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "368bdf",
+      "callsign": "DLH329",
+      "firstSeen": 1795776965,
+      "lastSeen": 1795779678,
+      "estDepartureAirport": "EDDM",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "b37d76",
+      "callsign": "KLM144",
+      "firstSeen": 1795777464,
+      "lastSeen": 1795782750,
+      "estDepartureAirport": "EHAM",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "e00fac",
+      "callsign": "QTR834",
+      "firstSeen": 1795767714,
+      "lastSeen": 1795785821,
+      "estDepartureAirport": "OTHH",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "3f8f7d",
+      "callsign": "AUA234",
+      "firstSeen": 1795785047,
+      "lastSeen": 1795788892,
+      "estDepartureAirport": "EDDF",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "5c066b",
+      "callsign": "AUA934",
+      "firstSeen": 1795786354,
+      "lastSeen": 1795791964,
+      "estDepartureAirport": "LFPG",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "c63bf8",
+      "callsign": "AUA393",
+      "firstSeen": 1795788002,
+      "lastSeen": 1795795035,
+      "estDepartureAirport": "LEBL",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "0463f2",
+      "callsign": "AUA565",
+      "firstSeen": 1795791427,
+      "lastSeen": 1795798107,
+      "estDepartureAirport": "ESSA",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "216b00",
+      "callsign": "AUA294",
+      "firstSeen": 1795797410,
+      "lastSeen": 1795801178,
+      "estDepartureAirport": "LSZH",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "d0ae20",
+      "callsign": "AUA788",
+      "firstSeen": 1795774059,
+      "lastSeen": 1795804250,
+      "estDepartureAirport": "KJFK",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "08959d",
+      "callsign": "AUA629",
+      "firstSeen": 1795803783,
+      "lastSeen": 1795807321,
+      "estDepartureAirport": "EPWA",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "3e90df",
+      "callsign": "RYR315",
+      "firstSeen": 1795803920,
+      "lastSeen": 1795810392,
+      "estDepartureAirport": "EGSS",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "e5284f",
+      "callsign": "RYR136",
+      "firstSeen": 1795803167,
+      "lastSeen": 1795813464,
+      "estDepartureAirport": "LEMG",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "5ee74e",
+      "callsign": "RYR126",
+      "firstSeen": 1795805514,
+      "lastSeen": 1795816535,
+      "estDepartureAirport": "LPPT",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "ecdb14",
+      "callsign": "RYR346",
+      "firstSeen": 1795812557,
+      "lastSeen": 1795819607,
+      "estDepartureAirport": "LMML",
+      "estArrivalAirport": "LOWW"
+    },
+    {
+      "icao24": "bb6283",
+      "callsign": "WZZ309",
+      "firstSeen": 1795814228,
+      "lastSeen": 1795822678,
+      "estDepartureAirport": "LTAI",
+      "estArrivalAirport": "LOWW"
+    }
+  ]
+}

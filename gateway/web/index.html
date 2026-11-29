@@ -1,93 +1,453 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Gateway — аэропорт Братиславы</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✈</text></svg>">
+  <title>GatewayHub — Live Flight Tracker & Airport Assistant</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22 fill=%22none%22><rect width=%2224%22 height=%2224%22 rx=%226%22 fill=%22%230A84FF%22/><path d=%22M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z%22 stroke=%22white%22 stroke-width=%221.6%22 stroke-linecap=%22round%22 stroke-linejoin=%22round%22/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-<div class="app">
-  <header class="top">
-    <div class="brand"><span class="logo">✈</span> Gateway <small>BTS</small></div>
-    <button class="ctx-chip" id="needs-chip" title="Мне нужна помощь при передвижении">♿</button>
-  </header>
+<div class="desktop-shell">
+  <!-- LEFT NAVIGATION SIDEBAR (PC) / BOTTOM BAR (Mobile) -->
+  <aside class="sidebar">
+    <div class="sidebar-brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>
+        </svg>
+      </div>
+      <span class="brand-title">GatewayHub</span>
+    </div>
 
-  <!-- context bar: where am I, which flight -->
-  <div class="context">
-    <label class="ctx-field">📍
-      <select id="location-select" aria-label="Где я сейчас"></select>
-    </label>
-    <button class="ctx-flight" id="flight-chip">Выбрать рейс</button>
+    <nav class="nav-list" id="main-nav">
+      <button class="nav-btn active" data-view="home">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span data-i18n="nav_home">Home</span>
+      </button>
+      <button class="nav-btn" data-view="tracker">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+        <span data-i18n="nav_card">Flight Card</span>
+      </button>
+      <button class="nav-btn" data-view="flights">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 22h20"/><path d="M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1a2 2 0 0 0 1.8 0L8 12 5 6l.9-.45a2 2 0 0 1 2.09.2l4.02 3a2 2 0 0 0 2.1.2l4.19-2.06a2.41 2.41 0 0 1 1.73-.17L21 7a1.4 1.4 0 0 1 .87 1.99l-.38.76c-.23.46-.6.84-1.07 1.08L7.58 17.2a2 2 0 0 1-1.22.18Z"/></svg>
+        <span data-i18n="nav_flights">Flights</span>
+      </button>
+      <button class="nav-btn" data-view="map">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></svg>
+        <span data-i18n="nav_map">Terminal Map</span>
+      </button>
+      <button class="nav-btn" data-view="ai">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z"/></svg>
+        <span data-i18n="nav_ai">Ask AI</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="hub-selector-card">
+        <div class="hub-selector-label" data-i18n="active_hub">Active Airport Hub</div>
+        <select id="global-airport-select" aria-label="Airport Hub"></select>
+        <div class="hub-live-meta">
+          <span class="live-dot-pulse"></span>
+          <span id="sidebar-source-meta">Connecting to Gateway…</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT WORKSPACE -->
+  <div class="workspace">
+    <!-- CLEAN TOP HEADER -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <h1 class="page-heading" id="page-heading">GatewayHub</h1>
+        <div class="mobile-hub-pill">
+          <select id="mobile-airport-select" aria-label="Airport Hub"></select>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="icon-pill-btn" id="wheelchair-btn" title="Step-free accessible routing">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="1.8"/><path d="M12 8v5h4l2 5"/><circle cx="10" cy="16" r="4.5"/></svg>
+          <span class="hide-sm" data-i18n="accessible">Accessible</span>
+        </button>
+        <button class="circle-action-btn" id="refresh-board-btn" title="Refresh live board">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        </button>
+        <button class="circle-action-btn" id="settings-toggle-btn" title="Settings">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </button>
+        <button class="account-pill-btn" id="account-toggle-btn">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          <span data-i18n="saved_btn">Saved</span>
+          <span class="saved-count-pill" id="header-saved-count">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- SETTINGS POPOVER -->
+    <div class="popover-panel hidden" id="settings-popover">
+      <div class="popover-head">
+        <div>
+          <strong data-i18n="settings_title">Gateway Preferences</strong>
+          <div class="popover-sub" id="settings-health-line">Checking /api/health…</div>
+        </div>
+        <button class="text-link-btn" id="close-settings-btn" data-i18n="done">Done</button>
+      </div>
+      <div class="settings-row">
+        <span data-i18n="language_label">Language:</span>
+        <div class="lang-segmented" id="lang-switcher">
+          <button type="button" data-lang="en" class="active">English</button>
+          <button type="button" data-lang="ja">日本語</button>
+        </div>
+      </div>
+      <div class="hub-pills-row" id="settings-hub-pills"></div>
+      <div class="settings-row">
+        <span data-i18n="terminal_loc_label">My terminal location:</span>
+        <select id="user-location-select"></select>
+      </div>
+    </div>
+
+    <!-- MAIN VIEWS CONTAINER -->
+    <main class="views-host">
+
+      <!-- VIEW 1: HOME DASHBOARD -->
+      <section class="view active" id="view-home">
+        <div class="home-grid">
+          <div class="home-left-col">
+            <form class="home-search-row" id="home-search-form">
+              <div class="home-search-pill">
+                <input id="home-fav-search" type="text" autocomplete="off" placeholder="Search favourite flights">
+                <button type="button" class="clear-x hidden" id="home-search-clear">
+                  <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <button type="submit" class="blue-search-circle" title="Search all flights">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+              </button>
+            </form>
+
+            <!-- Upcoming Flight Hero Card -->
+            <div class="silver-surface-card anim-card" id="home-hero-card"></div>
+
+            <!-- Your Favourite Flights Card -->
+            <div class="silver-surface-card anim-card delay-1" id="home-favourites-card">
+              <div class="fav-header">
+                <span class="fav-title" id="fav-card-title">Your favourite flights:</span>
+                <span class="fav-meta" id="fav-card-count">0 saved</span>
+              </div>
+              <div class="fav-list" id="home-fav-list"></div>
+              <button type="button" class="fav-expand-btn hidden" id="fav-expand-btn"></button>
+            </div>
+
+            <!-- 2x2 Bento Navigation Grid -->
+            <div class="bento-grid anim-card delay-2">
+              <button class="bento-card" id="bento-map-btn">
+                <div class="bento-top">
+                  <span class="bento-kicker" id="bento-map-kicker">Terminal A</span>
+                  <span class="bento-badge">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                  </span>
+                </div>
+                <div class="bento-title" data-i18n="bento_map">Airport Map</div>
+                <div class="bento-sub" id="bento-map-sub">Gates & navigation</div>
+              </button>
+
+              <button class="bento-card" id="bento-security-btn">
+                <div class="bento-top">
+                  <span class="bento-kicker" data-i18n="bento_sec_kicker">Security</span>
+                  <span class="bento-pill-green" id="bento-sec-wait">6 min</span>
+                </div>
+                <div class="bento-title" data-i18n="bento_sec_title">Fast Track</div>
+                <div class="bento-sub" id="bento-sec-sub">Check-in & Zone A</div>
+              </button>
+
+              <button class="bento-card" id="bento-food-btn">
+                <div class="bento-top">
+                  <span class="bento-kicker" data-i18n="bento_food_kicker">Amenities</span>
+                  <span class="bento-badge blue">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>
+                  </span>
+                </div>
+                <div class="bento-title" data-i18n="bento_food_title">Food & Lounge</div>
+                <div class="bento-sub" id="bento-food-sub">Wi-Fi, Cafés & Duty Free</div>
+              </button>
+
+              <button class="bento-card" id="bento-ai-btn">
+                <div class="bento-top">
+                  <span class="bento-kicker" data-i18n="bento_ai_kicker">Flight Guide</span>
+                  <span class="bento-badge obsidian">
+                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3Z"/></svg>
+                  </span>
+                </div>
+                <div class="bento-title">ASK AI</div>
+                <div class="bento-sub" id="bento-ai-sub">Live flight & baggage tips</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Live Interactive Dark Flight Map Preview + Next Departures -->
+          <div class="home-right-col anim-card delay-1">
+            <div class="desktop-preview-panel">
+              <div class="preview-panel-head">
+                <div>
+                  <span class="preview-kicker">
+                    <span class="live-dot-pulse"></span>
+                    <span data-i18n="live_radar">LIVE FLIGHT RADAR</span>
+                  </span>
+                  <h3 id="home-radar-title">Route Preview</h3>
+                </div>
+                <button class="pill-outline-btn" id="open-full-tracker-btn" data-i18n="open_card_btn">Open Flight Card →</button>
+              </div>
+              <div class="dark-map-box home-map-height" id="home-map-container">
+                <canvas id="home-flight-canvas"></canvas>
+                <button class="map-fab-pin" id="home-map-pin-btn" title="Center route & replay flight">
+                  <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                </button>
+              </div>
+              <div class="home-mini-board-head">
+                <span data-i18n="live_deps_board">Live Departures Board</span>
+                <button class="text-link-btn" id="home-see-all-deps" data-i18n="see_full_board">See full board →</button>
+              </div>
+              <div class="home-mini-board" id="home-mini-board"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: NATIVE DARK FLIGHT CARD -->
+      <section class="view" id="view-tracker">
+        <div class="tracker-layout">
+          <div class="tracker-main">
+            <div class="tracker-header-row">
+              <button class="blue-back-circle" id="tracker-back-btn" title="Back to Home">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+
+              <div class="tracker-selector-wrap">
+                <button class="blush-flight-pill" id="tracker-flight-selector-btn">
+                  <div class="blush-meta" id="tracker-pill-meta">LZIB • 6D6612</div>
+                  <div class="blush-route-row">
+                    <span id="tracker-pill-code">BTS-ZNZ</span>
+                    <svg class="chevrons" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="7 15 12 20 17 15"/><polyline points="7 9 12 4 17 9"/></svg>
+                  </div>
+                </button>
+                <div class="flight-Dropdown hidden" id="tracker-flight-dropdown"></div>
+              </div>
+
+              <button class="grey-circle-btn" id="tracker-chat-btn" title="Ask AI about this flight">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+              </button>
+
+              <button class="grey-circle-btn" id="tracker-bookmark-btn" title="Save flight">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              </button>
+            </div>
+
+            <div class="dark-map-box tracker-map-height" id="tracker-map-card">
+              <canvas id="tracker-flight-canvas"></canvas>
+
+              <div class="inline-terminal-layer hidden" id="tracker-terminal-layer">
+                <div class="inline-zone-badge" id="inline-zone-hud">Gate</div>
+                <div class="inline-terminal-stage" id="inline-terminal-stage">
+                  <img id="inline-terminal-img" alt="Terminal schematic">
+                  <svg id="inline-terminal-svg" preserveAspectRatio="none"></svg>
+                </div>
+              </div>
+
+              <button class="map-fab-pin" id="tracker-pin-btn" title="Show live route map">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+              </button>
+
+              <div class="map-bottom-controls">
+                <div class="zone-carousel-pill hidden" id="tracker-zone-carousel">
+                  <button data-zone="gate" class="active" data-i18n="zone_gate">Gate</button>
+                  <button data-zone="security" data-i18n="zone_security">Security</button>
+                  <button data-zone="help" data-i18n="zone_help">Help</button>
+                  <button data-zone="table" data-i18n="zone_table">Table</button>
+                </div>
+                <button class="map-fab-burger" id="tracker-burger-btn" title="Toggle Airport Map">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="tracker-side">
+            <div class="tracker-cards-grid">
+              <div class="light-info-card clickable" id="card-departure">
+                <div class="lic-label" data-i18n="card_dep">Departure</div>
+                <div class="lic-big-time" id="tr-dep-time">02:00</div>
+                <div class="lic-dep-bottom">
+                  <div>
+                    <div class="lic-sub" data-i18n="card_gate">Gate:</div>
+                    <div class="lic-info-line"><span data-i18n="card_info">Info:</span> <span class="green-val" id="tr-delay-info">7h 58m</span></div>
+                  </div>
+                  <div class="lic-gate-num" id="tr-gate-num">13</div>
+                </div>
+              </div>
+
+              <div class="light-info-card mid clickable" id="card-arrival">
+                <div class="lic-label" data-i18n="card_arr">Arrival</div>
+                <div class="lic-arr-row">
+                  <span class="lic-big-time" id="tr-arr-time">09:58</span>
+                  <span class="lic-tz" id="tr-tz-label">CET</span>
+                </div>
+                <div class="lic-local-label" data-i18n="card_local_time">Local time</div>
+              </div>
+
+              <div class="light-info-card">
+                <div class="lic-label" data-i18n="card_provider">Provider</div>
+                <div class="lic-provider" id="tr-provider">Smartwings Slovakia</div>
+              </div>
+
+              <div class="light-info-card mid">
+                <div class="lic-label" data-i18n="card_status">Status</div>
+                <div class="lic-status" id="tr-status">On Time</div>
+              </div>
+            </div>
+
+            <div class="dark-telemetry-panel" id="tracker-telemetry-box"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: LIVE AIRPORT BOARD -->
+      <section class="view" id="view-flights">
+        <div class="board-toolbar">
+          <div class="board-search-pill">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+            <input id="flights-search-input" type="text" autocomplete="off" placeholder="Callsign, flight number, city or airport…">
+            <button type="button" class="clear-x hidden" id="flights-search-clear">
+              <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.6"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+
+          <div class="board-hub-pill">
+            <select id="flights-hub-select" aria-label="Airport Hub"></select>
+          </div>
+
+          <button class="bookmark-filter-btn" id="flights-saved-only-btn" title="Saved flights only">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1"><path d="m19 21-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          </button>
+        </div>
+
+        <div class="direction-chips" id="flights-dir-chips">
+          <button data-dir="departure" class="active" id="chip-dep">Departures (0)</button>
+          <button data-dir="arrival" id="chip-arr">Arrivals (0)</button>
+          <button data-dir="all" id="chip-all">All (0)</button>
+        </div>
+
+        <div class="flights-grid-list" id="flights-board-list"></div>
+      </section>
+
+      <!-- VIEW 4: TERMINAL FLOOR MAP & ROUTING -->
+      <section class="view" id="view-map">
+        <div class="terminal-map-layout">
+          <div class="terminal-stage-panel">
+            <div class="terminal-top-controls">
+              <div class="floor-switcher" id="floor-tabs"></div>
+              <div class="poi-filter-chips" id="poi-category-chips">
+                <button data-cat="all" class="active" data-i18n="poi_all">All</button>
+                <button data-cat="gate" data-i18n="poi_gates">Gates</button>
+                <button data-cat="food" data-i18n="poi_food">Food & Café</button>
+                <button data-cat="needs" data-i18n="poi_needs">WC & Services</button>
+              </div>
+              <div class="zoom-controls">
+                <button id="term-zoom-out" title="Zoom out">−</button>
+                <button id="term-zoom-in" title="Zoom in">+</button>
+                <button id="term-pick-loc" title="Set my position on map">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                  <span data-i18n="iam_here">I'm here</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="terminal-viewport" id="terminal-viewport">
+              <div class="terminal-canvas" id="terminal-canvas">
+                <img id="terminal-floor-img" alt="Terminal floor plan">
+                <svg id="terminal-floor-svg" preserveAspectRatio="none"></svg>
+              </div>
+            </div>
+          </div>
+
+          <div class="terminal-route-sidebar">
+            <form class="route-builder-card" id="terminal-route-form">
+              <h3 data-i18n="term_nav_title">Terminal Navigation</h3>
+              <label class="field-group">
+                <span data-i18n="route_from">From</span>
+                <select id="route-from-select"></select>
+              </label>
+              <label class="field-group">
+                <span data-i18n="route_to">Destination (gate, lounge, café, belt)</span>
+                <select id="route-to-select"></select>
+              </label>
+              <div class="via-checks">
+                <span class="via-label" data-i18n="stop_by">Stop by on the way:</span>
+                <label class="via-chip">
+                  <input type="checkbox" value="cafe">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/></svg>
+                  <span data-i18n="via_cafe">Café</span>
+                </label>
+                <label class="via-chip">
+                  <input type="checkbox" value="toilet">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="5" r="2"/><path d="M9 9v10M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM15 9l-2 6h4l-2-6z"/></svg>
+                  <span data-i18n="via_wc">Restroom</span>
+                </label>
+                <label class="via-chip">
+                  <input type="checkbox" value="atm">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
+                  <span data-i18n="via_atm">ATM</span>
+                </label>
+              </div>
+              <button type="submit" class="primary-blue-btn" data-i18n="build_route_btn">Build Route</button>
+            </form>
+
+            <div class="route-steps-card" id="terminal-route-output">
+              <p class="muted-note" data-i18n="route_placeholder">Select a destination or tap "Route to Gate" in any flight card to build a step-by-step terminal path.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 5: ASK AI ASSISTANT & OFFICIAL AIRPORT GUIDE -->
+      <section class="view" id="view-ai">
+        <div class="ai-desktop-layout">
+          <div class="ai-chat-column">
+            <div class="bound-flight-banner hidden" id="ai-bound-banner">
+              <span id="ai-bound-text">Flight context: —</span>
+              <button type="button" id="ai-detach-btn" data-i18n="detach_btn">Detach ✕</button>
+            </div>
+
+            <div class="chat-messages" id="ai-chat-log"></div>
+
+            <div class="chat-suggestions" id="ai-suggestions"></div>
+
+            <form class="chat-input-bar" id="ai-chat-form">
+              <input id="ai-chat-input" type="text" autocomplete="off" maxlength="2000" placeholder="Ask about your flight, gate, security, baggage or route…">
+              <button type="submit" class="send-btn" aria-label="Send">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+              </button>
+            </form>
+          </div>
+
+          <aside class="ai-info-column">
+            <div class="official-info-card">
+              <h3 data-i18n="guide_title">Airport Official Guide</h3>
+              <p class="muted-note" data-i18n="guide_sub">Verified security rules, baggage, transport and passenger rights.</p>
+              <div class="info-topics-list" id="official-info-list"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+    </main>
   </div>
-
-  <main>
-    <!-- 1. Assistant -->
-    <section class="view active" id="view-chat">
-      <div class="chat" id="chat-log"></div>
-      <div class="suggestions" id="suggestions"></div>
-      <form class="composer" id="chat-form">
-        <input id="chat-input" autocomplete="off" placeholder="Спросите аэропорт…" maxlength="2000">
-        <button type="submit" aria-label="Отправить">➤</button>
-      </form>
-    </section>
-
-    <!-- 2. My flight -->
-    <section class="view" id="view-flight">
-      <div id="flight-card"></div>
-      <div class="picker" id="flight-picker">
-        <input id="flight-search" placeholder="Номер рейса или город, напр. RYR5889, Athens">
-        <div id="flight-results" class="list"></div>
-      </div>
-    </section>
-
-    <!-- 3. Map -->
-    <section class="view" id="view-map">
-      <div class="floor-tabs" id="floor-tabs"></div>
-      <div class="map-wrap" id="map-wrap">
-        <div class="map-canvas" id="map-canvas">
-          <img id="map-image" alt="План этажа">
-          <svg id="map-overlay" preserveAspectRatio="none"></svg>
-        </div>
-      </div>
-      <div class="map-tools">
-        <button id="zoom-out" aria-label="Уменьшить">−</button>
-        <button id="zoom-in" aria-label="Увеличить">+</button>
-        <button id="pick-here">📍 Я здесь</button>
-      </div>
-      <form class="route-form" id="route-form">
-        <label>Куда <select id="route-to"></select></label>
-        <div class="via">
-          <span>По пути:</span>
-          <label><input type="checkbox" value="cafe"> кафе</label>
-          <label><input type="checkbox" value="toilet"> туалет</label>
-          <label><input type="checkbox" value="atm"> банкомат</label>
-        </div>
-        <button type="submit" class="primary">Построить маршрут</button>
-      </form>
-      <div id="route-info"></div>
-    </section>
-
-    <!-- 4. Board -->
-    <section class="view" id="view-board">
-      <div class="seg">
-        <button data-type="departure" class="on">Вылет</button>
-        <button data-type="arrival">Прилёт</button>
-      </div>
-      <input id="board-search" placeholder="Поиск: рейс, город, авиакомпания">
-      <div id="board-list" class="list"></div>
-      <p class="fineprint" id="board-meta"></p>
-    </section>
-  </main>
-
-  <nav class="tabs">
-    <button data-view="chat" class="on"><span>💬</span>Помощник</button>
-    <button data-view="flight"><span>🎫</span>Мой рейс</button>
-    <button data-view="map"><span>🗺️</span>Карта</button>
-    <button data-view="board"><span>🛫</span>Табло</button>
-  </nav>
 </div>
+
+<div class="toast-banner hidden" id="app-toast"></div>
 <script src="/static/app.js"></script>
 </body>
 </html>
