@@ -17,7 +17,18 @@ from gateway.services import InfoService
 # Words that show what a question is about (Russian stems, English, Slovak).
 FLIGHT_WORDS = ("рейс", "гейт", "выход", "посадк", "вылет", "задерж", "отмен", "мой самол",
                 "flight", "gate", "boarding", "delay", "cancel", "let ", "brána", "nástup",
-                "letu", "letí", "odlet", "prílet", "stav")
+                "letu", "letí", "odlet", "prílet", "stav",
+                # Check-in questions are about the passenger's own flight: show its card too.
+                "регистрац", "check-in", "checkin", "check in", "odbaven", "registráci")
+# Questions about check-in, bag drop and boarding cut-offs, where the airline rule book answers.
+# STRONG words name the process itself; WEAK words only make sense together with flight words.
+DEADLINE_WORDS = ("регистрац", "регистрир", "сдать багаж", "сдачи багаж", "стойк", "багаж",
+                  "закрыва", "закрыт", "дедлайн", "check-in", "checkin", "check in", "bag drop",
+                  "baggage", "counter", "desk", "closes", "closing", "deadline",
+                  "registráci", "registrac", "odbaven", "batožin", "batozin", "pult", "zatvár",
+                  "zatvar")
+DEADLINE_WEAK_WORDS = ("во сколько", "успе", "сколько осталось", "how long", "how much time",
+                       "kedy", "koľko", "kolko", "stíham", "stiham")
 WHERE_WORDS = ("где", "как пройти", "как дойти", "как найти", "ближайш", "дорог", "маршрут",
                "where", "how do i get", "nearest", "route", "kde", "najbli", "ako sa dostanem",
                "как добраться", "как доехать", "подскаж")
@@ -171,4 +182,11 @@ class Grounder:
 
         if flight_id and knows_location and _has(text, ("гейт", "выход", "gate", "brána", "как пройти", "дойти")):
             calls.append(PlannedCall("get_route", {"to_flight_gate": flight_id}))
+        # Airline deadlines are only useful together with a flight: "мой рейс" counts, a bare
+        # "регистрация" does not, so a generic check-in question does not pull in a random flight.
+        asks_deadline = _has(text, DEADLINE_WORDS) or (
+            about_flight and _has(text, DEADLINE_WEAK_WORDS))
+        if flight_id and asks_deadline and "get_flight_rules" in self.tools:
+            # show_in_ui=False: the flight card already comes from get_flight above.
+            calls.append(PlannedCall("get_flight_rules", {"flight_id": flight_id}, show_in_ui=False))
         return calls
