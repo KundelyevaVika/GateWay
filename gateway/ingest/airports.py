@@ -7,7 +7,7 @@ assignments always use gates that exist at that airport.
 Bratislava (LZIB / BTS) is the default and the only airport whose map is digitised (data/):
 * gates 1-8 are Schengen (floor 3), gates 9-13 non-Schengen (floor 2) — bts-terminal-map-2018
   (data/places.json), confirmed against the live bts.aero departures board on 2026-11-28
-  (gates 02, 04, 07, 11, 13 were shown);
+  (gates 02, 04, 07, 11, 13 were shown); 
 * LZIB has the airport's official departures board (bts.aero), the source of real gates
   and statuses when GATEWAY_BTS_BOARD=1 (see ingest/bts_board.py).
 
