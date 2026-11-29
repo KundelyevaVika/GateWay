@@ -1,171 +1,188 @@
-# Gateway — Ask the Airport (Copenhagen, CPH)
+# Gateway — Ask the Airport (Bratislava, BTS)
 
-Мобильный помощник пассажира аэропорта Братиславы. Пассажир спрашивает словами — приложение
-отвечает с источником, показывает карточку рейса и рисует маршрут по терминалу.
+A mobile assistant for passengers at Bratislava Airport. The passenger asks in plain words; the app
+answers with a source, shows the flight card and draws the walking route through the terminal.
 
-## Запуск
+## Running
 
-**Windows, одной командой:** дважды щёлкнуть `start_demo.bat` (или `start_demo.bat live` — с официальным
-табло аэропорта). Скрипт сам создаст `.venv`, поставит пакеты, скачает модель и запустит сервер.
+**Windows, one command:** double-click `start_demo.bat` (or `start_demo.bat live` for the official
+airport departure board). The script creates `.venv`, installs the packages, downloads the model and starts the server.
 
-**Вручную:**
+**By hand:**
 
 ```bash
 python -m venv .venv && .venv\Scripts\activate        # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-ollama pull llama3.2                                    # модель для чата (один раз)
+ollama pull llama3.2                                    # chat model (once)
 python run.py                                           # → http://localhost:8000
 ```
 
-* `http://localhost:8000` — приложение (откройте на телефоне через туннель VS Code → Ports → 8000 → Public).
-* `http://localhost:8000/docs` — все API-эндпоинты в Swagger.
-* Без Ollama работает всё, кроме чата: табло, карточка рейса, карта и маршруты.
-* Рейсы обновляются сами при старте сервера (раз в день). С `credentials.json` от OpenSky в корне
-  проекта — живой запрос за вчера; без него — записанный день из `data/opensky_sample.json`.
-  Вручную: `python -m gateway.ingest.updater --source opensky` или кнопка `POST /api/flights/refresh`.
-* Тесты: `pytest` (не нужны ни Ollama, ни интернет).
-* Другая модель: `ollama pull qwen2.5:7b`, затем `set OLLAMA_MODEL=qwen2.5:7b` (macOS/Linux: `export ...`)
-  перед `python run.py`. Модели крупнее llama3.2 лучше следуют протоколу, но им нужно больше памяти.
+* `http://localhost:8000` — the app (open it on a phone through the VS Code tunnel → Ports → 8000 → Public).
+* `http://localhost:8000/staff` — screen for airport staff: help requests from passengers.
+* `http://localhost:8000/docs` — every API endpoint in Swagger.
+* Without an AI model everything except the chat works: board, flight card, map and routes.
+* Flights are downloaded again on every server start. With an OpenSky `credentials.json`
+  in the project root the server asks for yesterday live; without it, the recorded day from
+  `data/opensky_sample.json` is used. Flights of earlier days that have not landed yet (late departures
+  still in the air, delayed arrivals) are kept in the new file and marked `carried_over: true`. By hand: `python -m gateway.ingest.updater --source opensky` or `POST /api/flights/refresh`.
+* Tests: `pytest` (needs neither Ollama nor internet).
+* Another model: `ollama pull qwen2.5:7b`, then `set OLLAMA_MODEL=qwen2.5:7b` (macOS/Linux: `export ...`)
+  before `python run.py`. Models bigger than llama3.2 follow the protocol better but need more memory.
 
-### ИИ через API хакатона (суперкомпьютер PERUN) вместо Ollama
+### AI through the hackathon API (PERUN supercomputer) instead of Ollama
 
-Файл `.env` в корне проекта (он в `.gitignore`, в git не попадает):
+A `.env` file in the project root (it is in `.gitignore`, so it never reaches git):
 
 ```
 PERUN_BASE_URL=https://api.telit-hackathon2026.com/v1
-PERUN_API_KEY=<Team app key на демо-сервере, личный ключ — у себя для разработки>
+PERUN_API_KEY=<team app key on the demo server, your personal key for development>
 LLM_MODEL=deepseek-v4.1-flash
 LLM_REASONING_EFFORT=low
 ```
 
-* Модель — точное имя из таблицы на портале хакатона: `deepseek-v4.1-flash` (рекомендуют для агентов),
-  `gpt-oss-120b` (самая быстрая, хороший словацкий, расходует бюджет в 0,5×), `glm-5.3-flash`.
-  Список прямо сейчас: `python -m gateway.api.llm_health`.
-* `LLM_REASONING_EFFORT=low` — модель меньше «думает» и отвечает быстрее; если модель его не
-  поддерживает, сервер сам уберёт параметр.
-* Если модель «спит», API отвечает 503 и время ожидания — сервер сам ждёт и повторяет запрос.
-* Ключ используется только сервером и не попадает в браузер. Не отправляйте его в чат и не коммитьте.
-* Ключи перестанут работать после хакатона: чтобы вернуться на Ollama, удалите `.env`
-  (или `LLM_PROVIDER=ollama`). Подходит и любой другой OpenAI-совместимый провайдер
+* Model — the exact name from the table on the hackathon portal: `deepseek-v4.1-flash` (recommended for agents),
+  `gpt-oss-120b` (fastest, good Slovak, uses the budget at 0.5×), `glm-5.3-flash`.
+  Current list: `python -m gateway.api.llm_health`.
+* `LLM_REASONING_EFFORT=low` — the model "thinks" less and answers faster; if a model does not
+  support it, the server drops the parameter by itself.
+* If the model is asleep, the API answers 503 with a wait time — the server waits and retries by itself.
+* Only the server uses the key; it never reaches the browser. Do not paste it into chats and do not commit it.
+* The keys stop working after the hackathon: to go back to Ollama, delete `.env`
+  (or set `LLM_PROVIDER=ollama`). Any other OpenAI-compatible provider works too
   (`LLM_BASE_URL` / `LLM_API_KEY` / `OPENAI_*`).
 
-### Аэропорт: Копенгаген (по умолчанию) или Братислава
+### Airport: Bratislava (default) or Copenhagen
 
-`GATEWAY_AIRPORT=EKCH` (по умолчанию) или `LZIB` в `.env`. Аэропорт задаёт, откуда скачиваются рейсы
-(OpenSky), часовой пояс и список настоящих гейтов: в Копенгагене Шенгенские рейсы получают гейты
-пирсов A/B/D, остальные — C/E (`gateway/ingest/airports.py`).
+`GATEWAY_AIRPORT=LZIB` (default) or `EKCH` in `.env`. The airport decides where flights are downloaded
+from (OpenSky), the time zone and the list of real gates: in Copenhagen, Schengen flights get gates on
+piers A/B/D and the rest get C/E (`gateway/ingest/airports.py`).
 
-* Рейсы Копенгагена: положить `credentials.json` в корень и один раз выполнить
-  `python -m gateway.ingest.updater --source opensky --save-sample` — скачает вчерашний день и сохранит
-  его как офлайн-копию (`gateway/ingest/samples/EKCH.json`), чтобы демо работало и без интернета.
-* Карта, места и справка в `data/` пока Братиславы: пока команда данных не добавит Копенгаген,
-  маршрут до гейта не строится (`gate_place_id: null`), а гейты свяжутся с картой автоматически,
-  когда в `places.json` появятся места с названиями вида `Gate A4`.
-* Официальное табло (`GATEWAY_BTS_BOARD=1`, `start_demo.bat live`) есть только у Братиславы.
+* Copenhagen flights: put `credentials.json` in the root and run once
+  `python -m gateway.ingest.updater --source opensky --save-sample` — it downloads yesterday and saves
+  it as an offline copy (`gateway/ingest/samples/EKCH.json`), so the demo works without internet.
+* The map, places and info in `data/` are Bratislava's. For Copenhagen there is no route to the gate
+  (`gate_place_id: null`) until `places.json` has places named like `Gate A4`; gates are then linked to the map automatically.
+* The official departure board (`GATEWAY_BTS_BOARD=1`, `start_demo.bat live`) exists only for Bratislava.
 
-### Проверка, что всё готово
+### Is everything ready?
 
-`GET /api/health` → `airport` (какой аэропорт), `llm_ready: true` (Ollama запущена и модель скачана, либо ключ API принят и модель есть), `flights` > 0 и
-`flights_source` — откуда рейсы. Если `llm_ready: false`, в `llm.hint` написано, что сделать.
+`GET /api/health` → `airport` (which airport), `llm_ready: true` (Ollama is running and the model is downloaded,
+or the API key was accepted and the model exists), `flights` > 0 and `flights_source` — where the flights come from.
+If `llm_ready: false`, `llm.hint` says what to do.
 
-### Официальное табло аэропорта (живые гейты и статусы)
+### Official airport board (live gates and statuses)
 
-`GATEWAY_BTS_BOARD=1` (или `start_demo.bat live`) — вылеты берутся с официального табло
-bts.aero (страница vertical boarding display): настоящие гейты, задержки и статусы, обновление раз в
-5 минут (`BTS_REFRESH_MINUTES`). Прилёты остаются из OpenSky. Если страница недоступна или её вёрстка
-изменилась, сервер пишет предупреждение и работает на записанных данных.
-Условий использования сайта, разрешающих или запрещающих такое использование, мы не нашли
-(проверено 28.11.2026), поэтому опция выключена по умолчанию и предназначена только для демо;
-для настоящего продукта нужно разрешение аэропорта. Вручную: `python -m gateway.ingest.updater --source bts`.
+`GATEWAY_BTS_BOARD=1` (or `start_demo.bat live`) — departures come from the official bts.aero board
+(the vertical boarding display page): real gates, delays and statuses, refreshed every
+5 minutes (`BTS_REFRESH_MINUTES`). Arrivals still come from OpenSky. If the page is unavailable or its
+layout changed, the server logs a warning and keeps working on recorded data.
+We found no terms of use of the site that allow or forbid this use (checked 28.11.2026), so the option is
+off by default and meant for the demo only; a real product needs the airport's permission.
+By hand: `python -m gateway.ingest.updater --source bts`.
 
-### Демо-стенд
+### Help: passengers call a staff member
 
-1. Самый мощный ноутбук команды (модели нужно ~4 ГБ памяти, qwen2.5:7b — ~8 ГБ).
-2. Запустить Ollama, затем `start_demo.bat` (или `start_demo.bat live`).
-3. Открыть `/api/health`: `llm_ready: true`.
+The orange **Help** button on every screen: the passenger picks a reason (wheelchair, feeling unwell,
+lost, missed flight, baggage, child, translator, other), can add a note, and their position and flight
+are attached automatically. Staff open `/staff`, see the open requests (urgent first), press
+"I'm going" and "Done"; the passenger sees the status live. Requests are kept in `data/help_requests.json`
+(not in git).
+
+### Demo stand
+
+1. The strongest laptop of the team (a local model needs ~4 GB of memory, qwen2.5:7b ~8 GB).
+2. Start Ollama (or put the PERUN key in `.env`), then `start_demo.bat` (or `start_demo.bat live`).
+3. Open `/api/health`: `llm_ready: true`.
 4. VS Code → Ports → Forward a Port → 8000 → Port Visibility: Public.
-   Ссылка для жюри: `https://<ваш-туннель>-8000.euw.devtunnels.ms/` ← вписать сюда перед демо.
-5. Пройти демо-сценарий на телефоне.
+   Link for the jury: `https://<your-tunnel>-8000.euw.devtunnels.ms/` ← fill in before the demo.
+5. Walk through the demo scenario on a phone.
 
-### Если на демо пропал интернет
+### If the internet goes down during the demo
 
-Работает без сети: сервер, табло (рейсы из `data/opensky_sample.json`), карта, маршруты, справка и чат
-(модель локальная). Не работают только туннель для чужих телефонов и живое табло. Поэтому: показывать
-с того же ноутбука на `http://localhost:8000` (окно браузера в мобильном режиме, F12 → телефон) и
-держать записанное видео демо.
+Works offline: server, board (flights from `data/opensky_sample.json`), map, routes, info and the chat
+(only with a local model). Not working: the tunnel for other people's phones, the PERUN AI and the live board.
+So: present from the same laptop on `http://localhost:8000` (browser in mobile mode, F12 → phone) and
+keep a recorded video of the demo.
 
-### Проверка перед слиянием
+### Before merging
 
-`pytest` локально; в GitLab тесты запускаются сами по `.gitlab-ci.yml`, если на сервере есть runner.
+Run `pytest` locally; GitLab runs the tests by itself from `.gitlab-ci.yml` if the server has a runner.
 
-### Как ИИ получает факты
-Перед вопросом к модели сервер сам подбирает нужные данные (`gateway/agent/grounding.py`): выбранный
-рейс, маршрут до гейта, тему справки по ключевым словам, места по категории, рейсы по стране/городу.
-Модель получает их как `known_facts` и вызывает инструменты только для недостающего. Так даже
-небольшая llama3.2 не «забывает» выбранный рейс.
+### How the AI gets its facts
 
-## Архитектура
+Before the model is asked anything, the server picks the data it needs (`gateway/agent/grounding.py`): the selected
+flight, the route to the gate, the info topic by keywords, places by category, flights by country/city.
+The model receives them as `known_facts` and calls tools only for what is still missing. This way even
+a small llama3.2 does not "forget" the selected flight.
+
+Languages: the app works in **English and Slovak**. The interface has an English / Slovenčina switch,
+the keyword lists in `grounding.py` and `data/info.json` contain English and Slovak words, and the AI replies
+in Slovak to Slovak questions and in English otherwise.
+
+## Architecture
 
 ```
- Телефон (gateway/web)  ──HTTP /api/...──▶  FastAPI (gateway/api)
+ Phone (gateway/web)  ──HTTP /api/...──▶  FastAPI (gateway/api)
                                                 │
                     ┌───────────────────────────┼───────────────────────────┐
                     ▼                           ▼                           ▼
-            ChatAgent (agent/)            Сервисы (services/)         FlightUpdater (ingest/)
-            LLMClient → Ollama            FlightService                OpenSkyClient
-            ToolRegistry: 4 инструмента   PlaceService                 FlightConverter
-              └── вызывают те же сервисы  RoutePlanner (Graph, Dijkstra)      │
+            ChatAgent (agent/)            Services (services/)        FlightUpdater (ingest/)
+            LLMClient → PERUN / Ollama    FlightService                OpenSkyClient
+            ToolRegistry: 5 tools         PlaceService                 FlightConverter
+              └── call the same services  RoutePlanner (Graph, Dijkstra)      │
                                           InfoService, SourceCatalog          │
                                                 │                             │
                                                 ▼                             ▼
-                                   Репозитории (repositories.py)  ◀──── пишет flights.json
+                                   Repositories (repositories.py)  ◀──── writes flights.json
                                                 │
                                                 ▼
                      data/: airport.json, places.json, graph.json, floors/*.png, info.json, flights.json
 ```
 
-Правило: файлы читают только репозитории, бизнес-логика живёт только в сервисах, API и ИИ только
-вызывают сервисы. Поэтому ИИ и экраны приложения всегда показывают одни и те же данные.
+Rule: only repositories read files, business logic lives only in services, the API and the AI only
+call services. That is why the AI and the app screens always show the same data.
 
-| Папка / файл | Что внутри | Кто отвечает |
+| Folder / file | What is inside | Owner |
 |---|---|---|
-| `data/` | план терминала, места, граф проходов, справка с источниками, рейсы | 1. Данные |
-| `gateway/services/routing.py` | `Graph`, `PathFinder`, `RoutePlanner`: маршрут, остановки по пути, смена этажа | 2. Маршруты |
-| `gateway/api/`, `gateway/ingest/`, `run.py`, `start_demo.bat` | сервер, рейсы из OpenSky и с табло аэропорта, демо-запуск | 3. Сервер |
-| `gateway/agent/` | `ChatAgent`, `OllamaClient`, инструменты, промпт | 4. ИИ |
-| `gateway/web/` | мобильный клиент: помощник, рейс, карта, табло | 5. Интерфейс |
-| `tests/` | 54 теста на всё выше | все |
+| `data/` | terminal plan, places, walking graph, info with sources, flights | 1. Data |
+| `gateway/services/routing.py` | `Graph`, `PathFinder`, `RoutePlanner`: route, stops on the way, floor changes | 2. Routing |
+| `gateway/api/`, `gateway/ingest/`, `run.py`, `start_demo.bat` | server, flights from OpenSky and the airport board, help desk, demo start | 3. Server |
+| `gateway/agent/` | `ChatAgent`, LLM clients, tools, prompt | 4. AI |
+| `gateway/web/` | mobile client: assistant, flight, map, board, help button, staff page | 5. UI |
+| `tests/` | 77 tests for everything above | everyone |
 
 ## API
 
-| Запрос | Что возвращает |
+| Request | Returns |
 |---|---|
-| `GET /api/flights?type=&status=&city=&airline=&country=&gate=&q=` | табло с фильтрами |
-| `GET /api/flights/{id}` | карточка рейса + `timing` (сколько до посадки) |
-| `GET /api/flights/stats`, `POST /api/flights/refresh?source=auto\|opensky\|sample\|bts` | сводка, обновление |
-| `GET /api/places?category=&q=&floor=&routable=` | места терминала |
-| `GET /api/route?to=&to_category=&from_place=\|floor&x&y&via=cafe,toilet&accessible=` | маршрут по этажам |
-| `GET /api/info`, `GET /api/info/{topic}` | правила, транспорт, права пассажира — со ссылками |
-| `GET /api/airport`, `GET /api/floors/{id}/image` | этажи и картинки планов |
-| `GET /api/health` | статус сервера, рейсов и ИИ (`llm_ready`) |
-| `POST /api/chat` `{message, context:{flight_id, location_place_id \| floor_id,x,y, needs:["wheelchair"]}}` | ответ ИИ: `reply_text`, `sources`, `flight`, `routes`, `actions`, `ui_flags` |
+| `GET /api/flights?type=&status=&city=&airline=&country=&gate=&q=` | board with filters |
+| `GET /api/flights/{id}` | flight card + `timing` (time until boarding) |
+| `GET /api/flights/stats`, `POST /api/flights/refresh?source=auto\|opensky\|sample\|bts` | summary, refresh |
+| `GET /api/places?category=&q=&floor=&routable=` | terminal places |
+| `GET /api/route?to=&to_category=&from_place=\|floor&x&y&via=cafe,toilet&accessible=` | route across floors |
+| `GET /api/info`, `GET /api/info/{topic}` | rules, transport, passenger rights — with links |
+| `GET /api/airport`, `GET /api/floors/{id}/image` | floors and plan images |
+| `GET /api/health` | status of the server, flights and AI (`llm_ready`) |
+| `POST /api/chat` `{message, context:{flight_id, location_place_id \| floor_id,x,y, needs:["wheelchair"]}}` | AI answer: `reply_text`, `sources`, `flight`, `routes`, `actions`, `ui_flags` |
+| `GET /api/help/reasons`, `POST /api/help`, `GET /api/help/{id}`, `POST /api/help/{id}/cancel` | passenger: call staff and follow the request |
+| `GET /api/help?all=`, `POST /api/help/{id}/status` `{status: accepted\|done, staff}` | staff: list and handle requests |
 
-## Честность данных (это часть питча: «Can I trust this information?»)
+## Honest data (part of the pitch: "Can I trust this information?")
 
-* Каждый ответ ИИ показывает источники и дату проверки; источники берутся из результатов
-  инструментов, а не из текста модели.
-* Рейсы и время — реальные движения из OpenSky за вчера, перенесённые на сегодня. **Выходы, ленты,
-  задержки, отмены и время посадки — демо-данные** (поле `simulated_fields` у каждого рейса,
-  пометка в интерфейсе). Выходы при этом настоящие: Schengen-рейсы получают выходы 1–7 (этаж 3),
-  остальные — 10–13 (этаж 2).
-* Карта — схема 2018 года без масштаба, поэтому у маршрутов нет минут и метров. Непроверенные
-  проходы используются только с предупреждением.
-* Официальный FAQ аэропорта говорит, что аптеки, обменника и камеры хранения нет — это сильнее
-  значков на старой карте (`data/info.json`).
+* Every AI answer shows its sources and the date they were checked; sources come from the tool results,
+  not from the model's text.
+* Flights and times are real movements from OpenSky for yesterday, moved to today. **Gates, belts,
+  delays, cancellations and boarding times are demo data** (the `simulated_fields` field of every flight,
+  marked in the UI). The gates themselves are real: Schengen flights get gates 1–7 (floor 3),
+  the rest get 10–13 (floor 2).
+* The map is a 2018 plan without a scale, so most routes have no minutes or metres. Unverified
+  passages are used only with a warning.
+* The official airport FAQ says there is no pharmacy, exchange office or left luggage — this wins over
+  the icons on the old map (`data/info.json`).
 
-## Что дальше
+## Next steps
 
-1. Данные: часы работы мест, недостающие входы (аптека-значок, паспортный контроль, выход к такси),
-   связь зоны прилёта с выходом на улицу — сейчас из зоны выдачи багажа маршрут к такси не строится.
-2. Маршруты: длины в метрах для части проходов → честное время в пути.
-3. Рейсы: официальное табло аэропорта вместо симуляции выходов и статусов.
+1. Data: opening hours of places, missing entrances (pharmacy icon, passport control, exit to the taxis),
+   the link between arrivals and the street — today no route to the taxis is built from baggage claim.
+2. Routing: lengths in metres for the remaining passages → honest walking time.
+3. Flights: the official airport board instead of simulated gates and statuses.

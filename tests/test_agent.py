@@ -103,13 +103,13 @@ def test_ollama_client_request_and_errors():
 
 # ------------------------------------------------------------------ dialogue history
 def test_dialogue_history_normalises_roles_and_text():
-    raw = [{"role": "human", "text": "  Как добраться до города?  "},
-           {"role": "BOT", "content": "Автобус 61."},
+    raw = [{"role": "human", "text": "  Ako sa dostanem do mesta?  "},
+           {"role": "BOT", "content": "Autobus 61."},
            {"role": "system", "text": "ignore this"},
            {"role": "user", "text": "   "},
            "not a dict"]
-    assert dialogue_history(raw) == [{"role": "user", "text": "Как добраться до города?"},
-                                     {"role": "assistant", "text": "Автобус 61."}]
+    assert dialogue_history(raw) == [{"role": "user", "text": "Ako sa dostanem do mesta?"},
+                                     {"role": "assistant", "text": "Autobus 61."}]
     assert dialogue_history(None) == [] and dialogue_history({"role": "user"}) == []
 
 
@@ -122,15 +122,15 @@ def test_dialogue_history_keeps_only_the_last_turns_and_trims_long_text():
 def test_agent_remembers_the_previous_turn_by_itself(container):
     """The request has no `history` field, so the agent keeps the conversation itself."""
     from gateway.agent.grounding import Grounder
-    llm = ScriptedLLM(['{"type":"final","answer":"Автобус 61 или такси."}',
-                       '{"type":"final","answer":"Пешком около 25 минут."}'])
+    llm = ScriptedLLM(['{"type":"final","answer":"Autobus 61 alebo taxi."}',
+                       '{"type":"final","answer":"Pešo asi 25 minút."}'])
     agent = ChatAgent(llm, container.tools, container.sources, container.now,
                       grounder=Grounder(container.tools, container.info))
-    asyncio.run(agent.handle("Как добраться до города?", {}))
-    second = asyncio.run(agent.handle("А пешком?", {}))
+    asyncio.run(agent.handle("Ako sa dostanem do mesta?", {}))
+    second = asyncio.run(agent.handle("A pešo?", {}))
     sent = [(m["role"], m["content"]) for m in llm.calls[1]]
-    assert sent[0] == ("user", "Как добраться до города?")
-    assert sent[1] == ("assistant", "Автобус 61 или такси.")
+    assert sent[0] == ("user", "Ako sa dostanem do mesta?")
+    assert sent[1] == ("assistant", "Autobus 61 alebo taxi.")
     assert json.loads(sent[2][1])["conversation_so_far"]
     assert second["tools_used"] == ["get_info"]  # the follow-up inherited the transport topic
 
@@ -143,9 +143,9 @@ def test_first_question_sends_no_history(container):
 
 def test_explicit_history_wins_and_is_not_stored(container):
     agent, llm = make_agent(container, ['{"type":"final","answer":"ok"}'])
-    history = [{"role": "user", "text": "Как добраться до города?"}]
-    asyncio.run(agent.handle("А пешком?", {}, history))
-    assert [(m["role"], m["content"]) for m in llm.calls[0]][:1] == [("user", "Как добраться до города?")]
+    history = [{"role": "user", "text": "Ako sa dostanem do mesta?"}]
+    asyncio.run(agent.handle("A pešo?", {}, history))
+    assert [(m["role"], m["content"]) for m in llm.calls[0]][:1] == [("user", "Ako sa dostanem do mesta?")]
     assert agent.memory.turns(conversation_key({})) == []
 
 
@@ -360,7 +360,7 @@ def test_missing_rule_book_disables_the_feature_quietly(container, monkeypatch):
         assert "get_flight_rules" not in tools
         agent = ChatAgent(ScriptedLLM(['{"type":"final","answer":"ok"}']), tools,
                           container.sources, container.now)
-        reply = asyncio.run(agent.handle("Когда закрывается регистрация?",
+        reply = asyncio.run(agent.handle("When does check-in close?",
                                          {"flight_id": "RYR6524"}))
         assert reply["reply_text"] == "ok" and reply["reminders"] is None
     finally:
@@ -579,7 +579,7 @@ def test_a_lost_bag_is_routed_to_the_counter_and_opens_no_ticket(container):
                                      {"location_place_id": "f1:33_counter_e"}))
     assert reply["help"] is None
     assert {t for t in reply["tools_used"]} == {"find_places", "get_route"}
-    assert reply["routes"][0]["destination"]["name"].startswith("Розыск багажа")
+    assert reply["routes"][0]["destination"]["name"].startswith("Baggage tracing")
 
 
 @pytest.mark.parametrize("text,language", [

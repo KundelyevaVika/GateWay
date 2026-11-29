@@ -5,7 +5,7 @@
     {
       "id": "f1:34_toilets_non",
       "floor_id": "f1",
-      "name": "Туалеты в зоне прилёта non-Schengen",
+      "name": "Toilets in non-Schengen arrivals",
       "category": "toilets",
       "position": {
         "x": 847,
@@ -27,7 +27,7 @@
     {
       "id": "f1:34_toilets_arr_w",
       "floor_id": "f1",
-      "name": "Туалеты у паспортного контроля",
+      "name": "Toilets at passport control",
       "category": "toilets",
       "position": {
         "x": 923,
@@ -49,7 +49,7 @@
     {
       "id": "f1:34_toilets_arr",
       "floor_id": "f1",
-      "name": "Туалеты в зоне прилёта Schengen",
+      "name": "Toilets in Schengen arrivals",
       "category": "toilets",
       "position": {
         "x": 987,
@@ -71,7 +71,7 @@
     {
       "id": "f1:20_passport",
       "floor_id": "f1",
-      "name": "Паспортный контроль прилёта",
+      "name": "Arrivals passport control",
       "category": "passport_control",
       "position": {
         "x": 930,
@@ -93,7 +93,7 @@
     {
       "id": "f1:03_baggage",
       "floor_id": "f1",
-      "name": "Выдача багажа — зона четырёх лент",
+      "name": "Baggage claim — four-belt area",
       "category": "baggage_claim",
       "position": {
         "x": 1285,
@@ -115,7 +115,7 @@
     {
       "id": "f1:01_atm_arr",
       "floor_id": "f1",
-      "name": "Банкомат у таможенного контроля",
+      "name": "ATM at customs",
       "category": "atm",
       "position": {
         "x": 1133,
@@ -137,7 +137,7 @@
     {
       "id": "f1:08_customs",
       "floor_id": "f1",
-      "name": "Таможенный контроль",
+      "name": "Customs",
       "category": "customs_control",
       "position": {
         "x": 1180,
@@ -159,7 +159,7 @@
     {
       "id": "f1:16_market",
       "floor_id": "f1",
-      "name": "Продуктовый магазин",
+      "name": "Grocery shop",
       "category": "market",
       "position": {
         "x": 916,
@@ -181,7 +181,7 @@
     {
       "id": "f1:14_lost_found",
       "floor_id": "f1",
-      "name": "Розыск багажа / Lost & Found",
+      "name": "Baggage tracing / Lost & Found",
       "category": "lost_and_found",
       "position": {
         "x": 1360,
@@ -203,7 +203,7 @@
     {
       "id": "f1:23_restaurant",
       "floor_id": "f1",
-      "name": "Ресторан в общедоступном зале",
+      "name": "Restaurant in the public hall",
       "category": "restaurant",
       "position": {
         "x": 1581,
@@ -225,7 +225,7 @@
     {
       "id": "f1:34_toilets_public",
       "floor_id": "f1",
-      "name": "Туалеты общедоступного зала",
+      "name": "Toilets in the public hall",
       "category": "toilets",
       "position": {
         "x": 1727,
@@ -247,7 +247,7 @@
     {
       "id": "f1:10_lift_n",
       "floor_id": "f1",
-      "name": "Лифт у зоны регистрации",
+      "name": "Lift by check-in",
       "category": "elevator",
       "position": {
         "x": 1738,
@@ -269,7 +269,7 @@
     {
       "id": "f1:18_oversize",
       "floor_id": "f1",
-      "name": "Негабаритный багаж",
+      "name": "Oversized baggage",
       "category": "oversized_baggage",
       "position": {
         "x": 1795,
@@ -291,7 +291,7 @@
     {
       "id": "f1:04_packing",
       "floor_id": "f1",
-      "name": "Упаковка багажа",
+      "name": "Baggage wrapping",
       "category": "baggage_wrapping",
       "position": {
         "x": 1844,
@@ -313,7 +313,7 @@
     {
       "id": "f1:12_info",
       "floor_id": "f1",
-      "name": "Информация",
+      "name": "Information",
       "category": "information",
       "position": {
         "x": 1810,
@@ -335,7 +335,7 @@
     {
       "id": "f1:33_counter_w",
       "floor_id": "f1",
-      "name": "Стойки обслуживания / регистрации — западная группа",
+      "name": "Service / check-in counters — west group",
       "category": "ticket_counter",
       "position": {
         "x": 2025,
@@ -357,7 +357,7 @@
     {
       "id": "f1:33_counter_e",
       "floor_id": "f1",
-      "name": "Стойки обслуживания / регистрации — восточная группа",
+      "name": "Service / check-in counters — east group",
       "category": "ticket_counter",
       "position": {
         "x": 2205,
@@ -379,7 +379,7 @@
     {
       "id": "f1:28_souvenir",
       "floor_id": "f1",
-      "name": "Сувениры",
+      "name": "Souvenirs",
       "category": "souvenir_shop",
       "position": {
         "x": 2425,
@@ -401,7 +401,7 @@
     {
       "id": "f1:05_coffee",
       "floor_id": "f1",
-      "name": "Кафе в общедоступном зале",
+      "name": "Café in the public hall",
       "category": "cafe",
       "position": {
         "x": 2467,
@@ -423,7 +423,7 @@
     {
       "id": "f1:17_news",
       "floor_id": "f1",
-      "name": "Газетный киоск",
+      "name": "Newsstand",
       "category": "newsstand",
       "position": {
         "x": 2386,
@@ -445,7 +445,7 @@
     {
       "id": "f1:06_car_rental_w",
       "floor_id": "f1",
-      "name": "Прокат автомобилей — западная стойка",
+      "name": "Car rental — west desk",
       "category": "car_rental",
       "position": {
         "x": 1063,
@@ -467,7 +467,7 @@
     {
       "id": "f1:32_phone",
       "floor_id": "f1",
-      "name": "Телефон",
+      "name": "Telephone",
       "category": "telephone",
       "position": {
         "x": 1210,
@@ -489,7 +489,7 @@
     {
       "id": "f1:01_atm_w",
       "floor_id": "f1",
-      "name": "Банкомат в западной части зала",
+      "name": "ATM in the west part of the hall",
       "category": "atm",
       "position": {
         "x": 1270,
@@ -511,7 +511,7 @@
     {
       "id": "f1:35_transit_ticket",
       "floor_id": "f1",
-      "name": "Автомат билетов городского транспорта",
+      "name": "City transport ticket machine",
       "category": "transit_ticket_machine",
       "position": {
         "x": 1341,
@@ -533,7 +533,7 @@
     {
       "id": "f1:19_parking_w",
       "floor_id": "f1",
-      "name": "Парковочный автомат — запад",
+      "name": "Parking machine — west",
       "category": "parking_payment_machine",
       "position": {
         "x": 1390,
@@ -555,7 +555,7 @@
     {
       "id": "f1:07_exchange",
       "floor_id": "f1",
-      "name": "Обмен валют",
+      "name": "Currency exchange",
       "category": "currency_exchange",
       "position": {
         "x": 1528,
@@ -580,7 +580,7 @@
     {
       "id": "f1:10_lift_s",
       "floor_id": "f1",
-      "name": "Лифт в центральной части зала",
+      "name": "Lift in the middle of the hall",
       "category": "elevator",
       "position": {
         "x": 1578,
@@ -602,7 +602,7 @@
     {
       "id": "f1:27_snack",
       "floor_id": "f1",
-      "name": "Закусочная",
+      "name": "Snack bar",
       "category": "snack_bar",
       "position": {
         "x": 1742,
@@ -624,7 +624,7 @@
     {
       "id": "f1:01_atm_e",
       "floor_id": "f1",
-      "name": "Банкомат у лестницы",
+      "name": "ATM by the stairs",
       "category": "atm",
       "position": {
         "x": 1793,
@@ -646,7 +646,7 @@
     {
       "id": "f1:06_car_rental_e",
       "floor_id": "f1",
-      "name": "Прокат автомобилей — восточная стойка",
+      "name": "Car rental — east desk",
       "category": "car_rental",
       "position": {
         "x": 1917,
@@ -668,7 +668,7 @@
     {
       "id": "f1:36_travel",
       "floor_id": "f1",
-      "name": "Туристические агентства",
+      "name": "Travel agencies",
       "category": "travel_agency",
       "position": {
         "x": 1964,
@@ -690,7 +690,7 @@
     {
       "id": "f1:19_parking_e",
       "floor_id": "f1",
-      "name": "Парковочный автомат — восток",
+      "name": "Parking machine — east",
       "category": "parking_payment_machine",
       "position": {
         "x": 2025,
@@ -712,7 +712,7 @@
     {
       "id": "f1:31_taxi",
       "floor_id": "f1",
-      "name": "Такси",
+      "name": "Taxi",
       "category": "taxi",
       "position": {
         "x": 777,
@@ -734,7 +734,7 @@
     {
       "id": "f1:22_bus_city",
       "floor_id": "f1",
-      "name": "Городской общественный транспорт",
+      "name": "City public transport",
       "category": "public_transport",
       "position": {
         "x": 245,
@@ -756,7 +756,7 @@
     {
       "id": "f1:13_bus_intercity_w",
       "floor_id": "f1",
-      "name": "Международные автобусы — западная точка",
+      "name": "International buses — west stop",
       "category": "international_bus",
       "position": {
         "x": 885,
@@ -778,7 +778,7 @@
     {
       "id": "f1:13_bus_intercity_e",
       "floor_id": "f1",
-      "name": "Международные автобусы — восточная точка",
+      "name": "International buses — east stop",
       "category": "international_bus",
       "position": {
         "x": 1234,
@@ -800,7 +800,7 @@
     {
       "id": "f1:29_stairs_s",
       "floor_id": "f1",
-      "name": "Лестница/эскалатор у информации",
+      "name": "Stairs/escalator by Information",
       "category": "stairs_or_escalator",
       "position": {
         "x": 1804,
@@ -822,7 +822,7 @@
     {
       "id": "f1:29_stairs_nw",
       "floor_id": "f1",
-      "name": "Лестница/эскалатор у стоек — запад",
+      "name": "Stairs/escalator by the counters — west",
       "category": "stairs_or_escalator",
       "position": {
         "x": 2008,
@@ -844,7 +844,7 @@
     {
       "id": "f1:29_stairs_ne",
       "floor_id": "f1",
-      "name": "Лестница/эскалатор у стоек — восток",
+      "name": "Stairs/escalator by the counters — east",
       "category": "stairs_or_escalator",
       "position": {
         "x": 2315,
@@ -866,7 +866,7 @@
     {
       "id": "f1:02_belt_nw",
       "floor_id": "f1",
-      "name": "Багажная лента (номер не указан)",
+      "name": "Baggage belt (number not shown)",
       "category": "baggage_belt",
       "position": {
         "x": 1150,
@@ -883,7 +883,7 @@
       "evidence": "visible_icon_or_label",
       "position_accuracy": "approximate",
       "notes": [
-        "Внутренний идентификатор объекта не является номером ленты аэропорта."
+        "The internal object id is not the airport's belt number."
       ],
       "official_belt_number": null,
       "category_code": "02"
@@ -891,7 +891,7 @@
     {
       "id": "f1:02_belt_ne",
       "floor_id": "f1",
-      "name": "Багажная лента (номер не указан)",
+      "name": "Baggage belt (number not shown)",
       "category": "baggage_belt",
       "position": {
         "x": 1432,
@@ -908,7 +908,7 @@
       "evidence": "visible_icon_or_label",
       "position_accuracy": "approximate",
       "notes": [
-        "Внутренний идентификатор объекта не является номером ленты аэропорта."
+        "The internal object id is not the airport's belt number."
       ],
       "official_belt_number": null,
       "category_code": "02"
@@ -916,7 +916,7 @@
     {
       "id": "f1:02_belt_sw",
       "floor_id": "f1",
-      "name": "Багажная лента (номер не указан)",
+      "name": "Baggage belt (number not shown)",
       "category": "baggage_belt",
       "position": {
         "x": 1125,
@@ -933,7 +933,7 @@
       "evidence": "visible_icon_or_label",
       "position_accuracy": "approximate",
       "notes": [
-        "Внутренний идентификатор объекта не является номером ленты аэропорта."
+        "The internal object id is not the airport's belt number."
       ],
       "official_belt_number": null,
       "category_code": "02"
@@ -941,7 +941,7 @@
     {
       "id": "f1:02_belt_se",
       "floor_id": "f1",
-      "name": "Багажная лента (номер не указан)",
+      "name": "Baggage belt (number not shown)",
       "category": "baggage_belt",
       "position": {
         "x": 1436,
@@ -958,7 +958,7 @@
       "evidence": "visible_icon_or_label",
       "position_accuracy": "approximate",
       "notes": [
-        "Внутренний идентификатор объекта не является номером ленты аэропорта."
+        "The internal object id is not the airport's belt number."
       ],
       "official_belt_number": null,
       "category_code": "02"
@@ -966,7 +966,7 @@
     {
       "id": "f2:28_souvenir",
       "floor_id": "f2",
-      "name": "Сувениры",
+      "name": "Souvenirs",
       "category": "souvenir_shop",
       "position": {
         "x": 122,
@@ -988,7 +988,7 @@
     {
       "id": "f2:34_toilets_lounge",
       "floor_id": "f2",
-      "name": "Туалеты зала non-Schengen",
+      "name": "Toilets in the non-Schengen lounge",
       "category": "toilets",
       "position": {
         "x": 89,
@@ -1010,7 +1010,7 @@
     {
       "id": "f2:17_news",
       "floor_id": "f2",
-      "name": "Газетный киоск",
+      "name": "Newsstand",
       "category": "newsstand",
       "position": {
         "x": 533,
@@ -1032,7 +1032,7 @@
     {
       "id": "f2:26_smoking",
       "floor_id": "f2",
-      "name": "Зона курения",
+      "name": "Smoking area",
       "category": "smoking_area",
       "position": {
         "x": 438,
@@ -1054,7 +1054,7 @@
     {
       "id": "f2:05_coffee",
       "floor_id": "f2",
-      "name": "Кафе в зале non-Schengen",
+      "name": "Café in the non-Schengen lounge",
       "category": "cafe",
       "position": {
         "x": 478,
@@ -1076,7 +1076,7 @@
     {
       "id": "f2:09_duty",
       "floor_id": "f2",
-      "name": "Duty Free в зале non-Schengen",
+      "name": "Duty Free in the non-Schengen lounge",
       "category": "duty_free",
       "position": {
         "x": 541,
@@ -1098,7 +1098,7 @@
     {
       "id": "f2:10_lift_w",
       "floor_id": "f2",
-      "name": "Лифт у западной части коридора",
+      "name": "Lift at the west end of the corridor",
       "category": "elevator",
       "position": {
         "x": 687,
@@ -1120,7 +1120,7 @@
     {
       "id": "f2:29_stairs_w",
       "floor_id": "f2",
-      "name": "Лестница/эскалатор у западного лифта",
+      "name": "Stairs/escalator by the west lift",
       "category": "stairs_or_escalator",
       "position": {
         "x": 695,
@@ -1142,7 +1142,7 @@
     {
       "id": "f2:10_lift_e",
       "floor_id": "f2",
-      "name": "Лифт у восточного зала",
+      "name": "Lift by the east hall",
       "category": "elevator",
       "position": {
         "x": 1375,
@@ -1164,7 +1164,7 @@
     {
       "id": "f2:34_toilets_e",
       "floor_id": "f2",
-      "name": "Туалеты у восточного зала",
+      "name": "Toilets by the east hall",
       "category": "toilets",
       "position": {
         "x": 1365,
@@ -1295,7 +1295,7 @@
       "evidence": "visible_icon_or_label",
       "position_accuracy": "approximate",
       "notes": [
-        "Надпись видна; связь подхода с основной зоной неясна из-за стен и лестницы."
+        "The label is visible; how the approach connects to the main area is unclear because of walls and stairs."
       ],
       "gate_number": "9",
       "category_code": "11"
@@ -1303,7 +1303,7 @@
     {
       "id": "f3:20_passport",
       "floor_id": "f3",
-      "name": "Паспортный контроль / переход non-Schengen",
+      "name": "Passport control / non-Schengen transfer",
       "category": "passport_control",
       "position": {
         "x": 122,
@@ -1325,7 +1325,7 @@
     {
       "id": "f3:10_lift_w",
       "floor_id": "f3",
-      "name": "Западный лифт у паспортного контроля",
+      "name": "West lift at passport control",
       "category": "elevator",
       "position": {
         "x": 37,
@@ -1347,7 +1347,7 @@
     {
       "id": "f3:30_tax",
       "floor_id": "f3",
-      "name": "Возврат НДС",
+      "name": "VAT refund",
       "category": "tax_refund",
       "position": {
         "x": 94,
@@ -1369,7 +1369,7 @@
     {
       "id": "f3:09_duty_w",
       "floor_id": "f3",
-      "name": "Duty Free — запад",
+      "name": "Duty Free — west",
       "category": "duty_free",
       "position": {
         "x": 145,
@@ -1391,7 +1391,7 @@
     {
       "id": "f3:05_coffee_w",
       "floor_id": "f3",
-      "name": "Кафе — запад",
+      "name": "Café — west",
       "category": "cafe",
       "position": {
         "x": 220,
@@ -1413,7 +1413,7 @@
     {
       "id": "f3:26_smoking",
       "floor_id": "f3",
-      "name": "Зона курения",
+      "name": "Smoking area",
       "category": "smoking_area",
       "position": {
         "x": 261,
@@ -1435,7 +1435,7 @@
     {
       "id": "f3:34_toilets_w_public",
       "floor_id": "f3",
-      "name": "Туалеты у западного лифта",
+      "name": "Toilets by the west lift",
       "category": "toilets",
       "position": {
         "x": 130,
@@ -1457,7 +1457,7 @@
     {
       "id": "f3:34_toilets_w_air",
       "floor_id": "f3",
-      "name": "Туалеты в западной части зала Schengen",
+      "name": "Toilets in the west part of the Schengen lounge",
       "category": "toilets",
       "position": {
         "x": 241,
@@ -1479,7 +1479,7 @@
     {
       "id": "f3:21_pharmacy",
       "floor_id": "f3",
-      "name": "Аптека",
+      "name": "Pharmacy",
       "category": "pharmacy",
       "position": {
         "x": 322,
@@ -1504,7 +1504,7 @@
     {
       "id": "f3:25_security",
       "floor_id": "f3",
-      "name": "Контроль безопасности",
+      "name": "Security check",
       "category": "security_control",
       "position": {
         "x": 492,
@@ -1526,7 +1526,7 @@
     {
       "id": "f3:24_bag_machine_inner",
       "floor_id": "f3",
-      "name": "Автомат пакетов для досмотра — у контроля",
+      "name": "Security bag machine — at security",
       "category": "security_bag_machine",
       "position": {
         "x": 544,
@@ -1548,7 +1548,7 @@
     {
       "id": "f3:24_bag_machine_outer",
       "floor_id": "f3",
-      "name": "Автомат пакетов для досмотра — в вестибюле",
+      "name": "Security bag machine — in the lobby",
       "category": "security_bag_machine",
       "position": {
         "x": 620,
@@ -1570,7 +1570,7 @@
     {
       "id": "f3:10_lift_mid",
       "floor_id": "f3",
-      "name": "Лифт рядом с контролем",
+      "name": "Lift next to security",
       "category": "elevator",
       "position": {
         "x": 704,
@@ -1592,7 +1592,7 @@
     {
       "id": "f3:10_lift_lobby",
       "floor_id": "f3",
-      "name": "Лифт в вестибюле",
+      "name": "Lift in the lobby",
       "category": "elevator",
       "position": {
         "x": 550,
@@ -1614,7 +1614,7 @@
     {
       "id": "f3:29_stairs_lobby_w",
       "floor_id": "f3",
-      "name": "Лестница/эскалатор в вестибюле — запад",
+      "name": "Stairs/escalator in the lobby — west",
       "category": "stairs_or_escalator",
       "position": {
         "x": 276,
@@ -1636,7 +1636,7 @@
     {
       "id": "f3:29_stairs_lobby_e",
       "floor_id": "f3",
-      "name": "Лестница/эскалатор в вестибюле — восток",
+      "name": "Stairs/escalator in the lobby — east",
       "category": "stairs_or_escalator",
       "position": {
         "x": 724,
@@ -1658,7 +1658,7 @@
     {
       "id": "f3:29_stairs_w",
       "floor_id": "f3",
-      "name": "Лестница/эскалатор у паспортного контроля",
+      "name": "Stairs/escalator at passport control",
       "category": "stairs_or_escalator",
       "position": {
         "x": 68,
@@ -1680,7 +1680,7 @@
     {
       "id": "f3:17_news",
       "floor_id": "f3",
-      "name": "Газетный киоск",
+      "name": "Newsstand",
       "category": "newsstand",
       "position": {
         "x": 798,
@@ -1702,7 +1702,7 @@
     {
       "id": "f3:28_souvenir_n",
       "floor_id": "f3",
-      "name": "Сувениры — северная точка",
+      "name": "Souvenirs — north",
       "category": "souvenir_shop",
       "position": {
         "x": 817,
@@ -1724,7 +1724,7 @@
     {
       "id": "f3:28_souvenir_s",
       "floor_id": "f3",
-      "name": "Сувениры — южная точка",
+      "name": "Souvenirs — south",
       "category": "souvenir_shop",
       "position": {
         "x": 834,
@@ -1746,7 +1746,7 @@
     {
       "id": "f3:09_duty_e",
       "floor_id": "f3",
-      "name": "Duty Free — восток",
+      "name": "Duty Free — east",
       "category": "duty_free",
       "position": {
         "x": 1008,
@@ -1768,7 +1768,7 @@
     {
       "id": "f3:05_coffee_e",
       "floor_id": "f3",
-      "name": "Кафе — восток",
+      "name": "Café — east",
       "category": "cafe",
       "position": {
         "x": 1100,
@@ -1790,7 +1790,7 @@
     {
       "id": "f3:34_toilets_e",
       "floor_id": "f3",
-      "name": "Туалеты в восточной части зала",
+      "name": "Toilets in the east part of the hall",
       "category": "toilets",
       "position": {
         "x": 1107,
@@ -1812,7 +1812,7 @@
     {
       "id": "f3:23_restaurant",
       "floor_id": "f3",
-      "name": "Ресторан в зале вылета",
+      "name": "Restaurant in the departure lounge",
       "category": "restaurant",
       "position": {
         "x": 1258,
@@ -1994,7 +1994,7 @@
     {
       "id": "f3:11_gate_8",
       "floor_id": "f3",
-      "name": "Gate 8 — требует проверки",
+      "name": "Gate 8 — needs checking",
       "category": "gate",
       "position": {
         "x": 219,
@@ -2011,7 +2011,7 @@
       "evidence": "pdf_text_layer_only_not_visually_confirmed",
       "position_accuracy": "approximate",
       "notes": [
-        "Надпись найдена только в текстовом слое PDF. Координата — позиция текста, не подтверждённый выход. Маршрутизация отключена."
+        "The label was found only in the PDF text layer. The coordinate is the text position, not a confirmed gate. Routing is disabled."
       ],
       "gate_number": "8",
       "category_code": "11"
@@ -2019,7 +2019,7 @@
     {
       "id": "f3:11_gate_2",
       "floor_id": "f3",
-      "name": "Gate 2 — требует проверки",
+      "name": "Gate 2 — needs checking",
       "category": "gate",
       "position": {
         "x": 985,
@@ -2036,7 +2036,7 @@
       "evidence": "pdf_text_layer_only_not_visually_confirmed",
       "position_accuracy": "approximate",
       "notes": [
-        "Надпись найдена только в текстовом слое PDF. Координата — позиция текста, не подтверждённый выход. Маршрутизация отключена."
+        "The label was found only in the PDF text layer. The coordinate is the text position, not a confirmed gate. Routing is disabled."
       ],
       "gate_number": "2",
       "category_code": "11"
@@ -2044,7 +2044,7 @@
     {
       "id": "f3:10_lift_boarding_1",
       "floor_id": "f3",
-      "name": "Лифт у посадочного коридора 1",
+      "name": "Lift at boarding corridor 1",
       "category": "elevator",
       "position": {
         "x": 342,
@@ -2061,14 +2061,14 @@
       "evidence": "visible_icon_or_label",
       "position_accuracy": "approximate",
       "notes": [
-        "Назначение и связь с этажами не установлены."
+        "Purpose and connection to the floors are unknown."
       ],
       "category_code": "10"
     },
     {
       "id": "f3:10_lift_boarding_2",
       "floor_id": "f3",
-      "name": "Лифт у посадочного коридора 2",
+      "name": "Lift at boarding corridor 2",
       "category": "elevator",
       "position": {
         "x": 576,
@@ -2085,14 +2085,14 @@
       "evidence": "visible_icon_or_label",
       "position_accuracy": "approximate",
       "notes": [
-        "Назначение и связь с этажами не установлены."
+        "Purpose and connection to the floors are unknown."
       ],
       "category_code": "10"
     },
     {
       "id": "f3:10_lift_boarding_3",
       "floor_id": "f3",
-      "name": "Лифт у посадочного коридора 3",
+      "name": "Lift at boarding corridor 3",
       "category": "elevator",
       "position": {
         "x": 842,
@@ -2109,14 +2109,14 @@
       "evidence": "visible_icon_or_label",
       "position_accuracy": "approximate",
       "notes": [
-        "Назначение и связь с этажами не установлены."
+        "Purpose and connection to the floors are unknown."
       ],
       "category_code": "10"
     },
     {
       "id": "f3:10_lift_boarding_4",
       "floor_id": "f3",
-      "name": "Лифт у посадочного коридора 4",
+      "name": "Lift at boarding corridor 4",
       "category": "elevator",
       "position": {
         "x": 1080,
@@ -2133,7 +2133,7 @@
       "evidence": "visible_icon_or_label",
       "position_accuracy": "approximate",
       "notes": [
-        "Назначение и связь с этажами не установлены."
+        "Purpose and connection to the floors are unknown."
       ],
       "category_code": "10"
     }

@@ -1,6 +1,6 @@
 /* GatewayHub Desktop & Responsive Web Application.
  * Strictly remote client powered by the unified FastAPI backend (/api/*):
- *   - Multi-language support: English (default) & Japanese (日本語)
+ *   - Multi-language support: English (default) & Slovak (Slovenčina)
  *   - Clean vector SVG icons (zero emoji) & smooth spring animations
  *   - Live multi-airport flight boards (bts.aero + OpenSky OAuth2)
  *   - Native HTML5 Canvas slippy-tile Dark Flight Map (Esri Dark Gray Canvas + Great Circle + live jet)
@@ -138,119 +138,182 @@ const I18N = {
       help: () => "Passenger Help & Information Desk",
       table: (f) => `Departures Board • ${f.flightId} (${f.depTime})`,
     },
+    help: {
+      fab: "Help",
+      title: "Call airport staff",
+      what: "What do you need help with?",
+      emergency: "Life-threatening emergency? Call <a href=\"tel:112\">112</a> now. Staff will also come to you.",
+      note: "Anything staff should know (optional)",
+      where: "Where:",
+      flight: "Flight:",
+      hint: "Wrong place? Set it with “I'm here” on the Terminal Map or in Settings.",
+      send: "Call staff",
+      sending: "Sending…",
+      cancel: "Cancel request",
+      again: "New request",
+      not_set: "not set",
+      none: "none selected",
+      map_point: (fl) => `point you marked on the map (${fl})`,
+      request_n: (id) => `Request #${id}`,
+      unavailable: "Help service is not available on this server.",
+      failed: (m) => `Could not call staff: ${m}`,
+      states: {
+        new: ["⏳", "Request sent", "Staff have been notified. Please stay where you are."],
+        accepted: ["🧑‍✈️", "Staff on the way", (staff) => staff ? `${staff} is coming to you.` : "A staff member is coming to you."],
+        done: ["✅", "Request closed", "Staff marked your request as done. Have a good flight!"],
+        cancelled: ["✖️", "Request cancelled", "You cancelled this request."],
+      },
+      reasons: {},
+    },
   },
-  ja: {
-    nav_home: "ホーム",
-    nav_card: "フライト詳細",
-    nav_flights: "便一覧",
-    nav_map: "ターミナル図",
-    nav_ai: "AIアシスタント",
-    active_hub: "選択中の空港",
-    accessible: "バリアフリー",
-    saved_btn: "保存済み",
-    settings_title: "Gateway 設定",
-    done: "完了",
-    language_label: "言語 / Language:",
-    terminal_loc_label: "現在地（ターミナル内）:",
-    search_fav_placeholder: "お気に入り便を検索",
-    search_all_placeholder: "便名・コールサイン・都市・空港コードで検索…",
-    ai_placeholder: "搭乗口、保安検査、手荷物、ルートなどをご質問ください…",
-    ai_engine_label: "AI モデル",
-    bento_map: "空港マップ",
-    bento_sec_kicker: "保安検査",
-    bento_sec_title: "ファストトラック",
-    bento_food_kicker: "施設案内",
-    bento_food_title: "食事・ラウンジ",
-    bento_ai_kicker: "フライト案内",
-    live_radar: "ライブフライトレーダー",
-    open_card_btn: "フライト詳細を開く →",
-    live_deps_board: "出発案内ボード",
-    see_full_board: "すべての便を見る →",
-    zone_gate: "搭乗口",
-    zone_security: "保安検査",
-    zone_help: "案内所",
-    zone_table: "案内板",
-    card_dep: "出発",
-    card_gate: "搭乗口:",
-    card_info: "情報:",
-    card_arr: "到着",
-    card_local_time: "現地時刻",
-    card_provider: "航空会社",
-    card_status: "運航状況",
-    poi_all: "すべて",
-    poi_gates: "搭乗口",
-    poi_food: "飲食・カフェ",
-    poi_needs: "トイレ・設備",
-    iam_here: "現在地を指定",
-    term_nav_title: "ターミナル内ナビ",
-    route_from: "出発地点",
-    route_to: "目的地（搭乗口・ラウンジ・カフェ等）",
-    stop_by: "途中の立ち寄り:",
-    via_cafe: "カフェ",
-    via_wc: "トイレ",
-    via_atm: "ATM",
-    build_route_btn: "ルートを検索",
-    route_placeholder: "目的地を選択するか、フライト詳細から「搭乗口へのルート」を押すと階層別ルートが表示されます。",
-    detach_btn: "解除",
-    guide_title: "空港公式ガイド",
-    guide_sub: "保安検査・手荷物・アクセス・乗客権利の公式案内。",
-    upcoming_flight: "次のフライト",
-    fav_title: "お気に入りのフライト:",
-    fav_matching: "検索結果",
-    saved_count_suffix: "件保存",
-    show_less: "折りたたむ",
-    and_more: (n) => `他 ${n} 件を表示`,
-    no_fav_match: "一致するお気に入り便がありません。",
-    no_fav_yet: "保存済みのフライトはありません。",
-    search_all_cta: "すべての便から検索 →",
-    departures: "出発",
-    arrivals: "到着",
-    all: "すべて",
-    no_flights_found: "該当するフライトが見つかりません。",
-    open_all_flights: "全フライト一覧を開く →",
-    route_to_gate: (g) => `Gate ${g} へのルート →`,
-    distance: "飛行距離",
-    cruise_speed: "巡航速度",
-    altitude: "巡航高度",
-    boarding_at: "搭乗開始",
-    floor_n: (n) => `${n}階`,
-    building_route: "ルートを計算中…",
-    route_header: "ルート:",
-    stops_along: "経由地:",
-    route_failed: "ルートを作成できませんでした:",
-    step_arrive: (fl, conn, tgt) => `${fl}: 「${conn}」を出て「${tgt}」へ進んでください`,
-    step_transfer: (fl, tgt, conn, nextFl) => `${fl}: 「${tgt}」へ進み、${conn}で${nextFl}へ移動してください`,
-    step_walk: (fl, tgt) => `${fl}: 「${tgt}」へ進んでください`,
-    conn_elevator: "エレベーター",
-    conn_stairs: "階段・エスカレーター",
-    ai_greeting: "こんにちは！GatewayHub 空港アシスタントです。フライトを選択するか、搭乗口・保安検査・手荷物・アクセスについて質問してください。",
-    ai_thinking: "空港データを照会中…",
-    ai_offline: "現在AIモデル（Ollama / API）はオフラインですが、リアルタイム発着案内・フライトマップ・公式ガイドはすべてご利用いただけます。",
-    ai_open_flight: (id) => `便 ${id} を開く`,
-    ai_show_route: "マップでルートを表示",
-    ai_sources: "情報源:",
+  sk: {
+    nav_home: "Domov",
+    nav_card: "Karta letu",
+    nav_flights: "Lety",
+    nav_map: "Mapa terminálu",
+    nav_ai: "Opýtaj sa AI",
+    active_hub: "Aktívne letisko",
+    accessible: "Bezbariérovo",
+    saved_btn: "Uložené",
+    settings_title: "Nastavenia Gateway",
+    done: "Hotovo",
+    language_label: "Jazyk / Language:",
+    terminal_loc_label: "Moja poloha v termináli:",
+    search_fav_placeholder: "Hľadať v obľúbených letoch",
+    search_all_placeholder: "Volací znak, číslo letu, mesto alebo letisko…",
+    ai_placeholder: "Opýtajte sa na let, bránu, kontrolu, batožinu alebo cestu…",
+    ai_engine_label: "AI model",
+    bento_map: "Mapa letiska",
+    bento_sec_kicker: "Bezpečnostná kontrola",
+    bento_sec_title: "Fast Track",
+    bento_food_kicker: "Služby",
+    bento_food_title: "Jedlo a salónik",
+    bento_ai_kicker: "Sprievodca letom",
+    live_radar: "ŽIVÝ LETOVÝ RADAR",
+    open_card_btn: "Otvoriť kartu letu →",
+    live_deps_board: "Odlety naživo",
+    see_full_board: "Celá tabuľa →",
+    zone_gate: "Brána",
+    zone_security: "Kontrola",
+    zone_help: "Pomoc",
+    zone_table: "Tabuľa",
+    card_dep: "Odlet",
+    card_gate: "Brána:",
+    card_info: "Info:",
+    card_arr: "Prílet",
+    card_local_time: "Miestny čas",
+    card_provider: "Dopravca",
+    card_status: "Stav",
+    poi_all: "Všetko",
+    poi_gates: "Brány",
+    poi_food: "Jedlo a kaviareň",
+    poi_needs: "WC a služby",
+    iam_here: "Som tu",
+    term_nav_title: "Navigácia v termináli",
+    route_from: "Odkiaľ",
+    route_to: "Cieľ (brána, salónik, kaviareň, pás)",
+    stop_by: "Zastaviť sa cestou:",
+    via_cafe: "Kaviareň",
+    via_wc: "Toaleta",
+    via_atm: "Bankomat",
+    build_route_btn: "Vytvoriť trasu",
+    route_placeholder: "Vyberte cieľ alebo v karte letu ťuknite na „Trasa k bráne“ a zobrazí sa trasa krok za krokom.",
+    detach_btn: "Zrušiť",
+    guide_title: "Oficiálny sprievodca letiskom",
+    guide_sub: "Overené pravidlá kontroly, batožiny, dopravy a práva cestujúcich.",
+    upcoming_flight: "Najbližší let",
+    fav_title: "Vaše obľúbené lety:",
+    fav_matching: "Obľúbené podľa hľadania",
+    saved_count_suffix: "uložené",
+    show_less: "Zobraziť menej",
+    and_more: (n) => `a ďalších ${n}…`,
+    no_fav_match: "Žiadne obľúbené lety nezodpovedajú hľadaniu.",
+    no_fav_yet: "Zatiaľ nemáte uložené lety.",
+    search_all_cta: "Hľadať vo všetkých letoch →",
+    departures: "Odlety",
+    arrivals: "Prílety",
+    all: "Všetko",
+    no_flights_found: "Pre tento filter sa nenašli žiadne lety.",
+    open_all_flights: "Otvoriť celú tabuľu letov →",
+    route_to_gate: (g) => `Trasa k bráne ${g} →`,
+    distance: "Vzdialenosť",
+    cruise_speed: "Cestovná rýchlosť",
+    altitude: "Výška",
+    boarding_at: "Nástup o",
+    floor_n: (n) => `${n}. poschodie`,
+    building_route: "Vytváram trasu…",
+    route_header: "Trasa:",
+    stops_along: "Zastávky cestou:",
+    route_failed: "Trasu sa nepodarilo vytvoriť:",
+    step_arrive: (fl, conn, tgt) => `${fl}: vystúpte pri „${conn}“ a choďte k „${tgt}“`,
+    step_transfer: (fl, tgt, conn, nextFl) => `${fl}: choďte k „${tgt}“ a potom použite ${conn} na ${nextFl}`,
+    step_walk: (fl, tgt) => `${fl}: choďte k „${tgt}“`,
+    conn_elevator: "výťah",
+    conn_stairs: "schody / eskalátor",
+    ai_greeting: "Dobrý deň! Som letiskový asistent GatewayHub. Vyberte let alebo sa opýtajte na bránu, cestu v termináli, bezpečnostnú kontrolu či batožinu.",
+    ai_thinking: "Prehľadávam údaje letiska…",
+    ai_offline: "AI model (Ollama / API) je momentálne offline, ale tabule letov, interaktívne mapy a oficiálny sprievodca letiskom fungujú.",
+    ai_open_flight: (id) => `Otvoriť let ${id}`,
+    ai_show_route: "Zobraziť trasu na mape",
+    ai_sources: "Zdroje:",
     ai_suggestions: [
-      "搭乗口はどこで、搭乗開始は何時ですか？",
-      "保安検査場に液体物を持ち込めますか？",
-      "空港から市内中心部へのアクセス方法は？",
-      "ターミナル内に薬局や手荷物預かり所はありますか？",
-      "フライトが遅延・欠航した場合はどうすればいいですか？",
+      "Kde je moja brána a kedy začína nástup?",
+      "Môžem si vziať tekutiny cez bezpečnostnú kontrolu?",
+      "Ako sa dostanem z letiska do centra mesta?",
+      "Je v termináli lekáreň alebo úschovňa batožiny?",
+      "Čo mám robiť, ak môj let mešká alebo je zrušený?",
     ],
     status: {
-      "On Time": "定刻",
-      "Boarding": "搭乗中",
-      "Gate Closed": "搭乗終了",
-      "In Flight": "飛行中",
-      "Delayed": "遅延",
-      "Cancelled": "欠航",
-      "Landed": "着陸済",
-      "Arrived": "到着済",
+      "On Time": "Načas",
+      "Boarding": "Nástup",
+      "Gate Closed": "Brána zatvorená",
+      "In Flight": "Vo vzduchu",
+      "Delayed": "Mešká",
+      "Cancelled": "Zrušený",
+      "Landed": "Pristál",
+      "Arrived": "Prilietol",
     },
     zone_hud: {
-      gate: (f) => `空港 • Gate ${f.gate} (${f.eval.statusText})`,
-      security: (f) => `保安検査場 • 待ち時間 約${f.secWait}`,
-      help: () => "旅客案内・インフォメーションデスク",
-      table: (f) => `出発案内ボード • ${f.flightId} (${f.depTime})`,
+      gate: (f) => `Letisko • Brána ${f.gate} (${f.eval.statusText})`,
+      security: (f) => `Bezpečnostná kontrola • čakanie ~${f.secWait}`,
+      help: () => "Pomoc a informácie pre cestujúcich",
+      table: (f) => `Tabuľa odletov • ${f.flightId} (${f.depTime})`,
+    },
+    help: {
+      fab: "Pomoc",
+      title: "Privolať personál letiska",
+      what: "S čím potrebujete pomôcť?",
+      emergency: "Ohrozenie života? Volajte ihneď <a href=\"tel:112\">112</a>. Personál príde aj k vám.",
+      note: "Čo by mal personál vedieť (nepovinné)",
+      where: "Kde:",
+      flight: "Let:",
+      hint: "Nesprávne miesto? Nastavte ho tlačidlom „Som tu“ na mape terminálu alebo v nastaveniach.",
+      send: "Privolať personál",
+      sending: "Odosielam…",
+      cancel: "Zrušiť požiadavku",
+      again: "Nová požiadavka",
+      not_set: "nenastavené",
+      none: "žiadny vybraný",
+      map_point: (fl) => `bod označený na mape (${fl})`,
+      request_n: (id) => `Požiadavka #${id}`,
+      unavailable: "Pomoc nie je na tomto serveri dostupná.",
+      failed: (m) => `Personál sa nepodarilo privolať: ${m}`,
+      states: {
+        new: ["⏳", "Požiadavka odoslaná", "Personál je upovedomený. Zostaňte prosím na mieste."],
+        accepted: ["🧑‍✈️", "Personál je na ceste", (staff) => staff ? `${staff} ide za vami.` : "Pracovník letiska ide za vami."],
+        done: ["✅", "Požiadavka uzavretá", "Personál označil požiadavku ako vybavenú. Príjemný let!"],
+        cancelled: ["✖️", "Požiadavka zrušená", "Túto požiadavku ste zrušili."],
+      },
+      reasons: {
+        mobility: "Invalidný vozík / obmedzená pohyblivosť",
+        medical: "Necítim sa dobre",
+        lost: "Stratil(a) som sa / neviem nájsť bránu",
+        missed_flight: "Zmeškaný alebo zrušený let",
+        baggage: "Problém s batožinou",
+        child: "Cestujem s dieťaťom / dieťa samo",
+        language: "Potrebujem tlmočníka",
+        other: "Iné",
+      },
     },
   },
 };
@@ -401,7 +464,11 @@ const FlightGeo = {
     const nowSec = getP("hour") * 3600 + getP("minute") * 60 + getP("second");
 
     let activeElapsed = null;
-    if (depSec !== null) {
+    // Seconds since take-off when the full date is known (flights kept from an earlier day).
+    const sinceDep = flight.depMs ? (nowDate.getTime() - flight.depMs) / 1000 : null;
+    if (sinceDep !== null) {
+      if (sinceDep >= 0 && sinceDep <= durationSec) activeElapsed = sinceDep;
+    } else if (depSec !== null) {
       const eToday = nowSec - depSec;
       const eYesterday = nowSec + 86400 - depSec;
       if (eToday >= 0 && eToday <= durationSec) activeElapsed = eToday;
@@ -425,8 +492,11 @@ const FlightGeo = {
     if (flight.liveStatus && raw === "gate_closed") {
       return { state: "START", progress: 0, statusKey: "Gate Closed", statusText: "Gate Closed", pillClass: "orange", airborne: false };
     }
+    if (sinceDep !== null && sinceDep > durationSec) {
+      return { state: "END", progress: 1, statusKey: "Arrived", statusText: "Arrived", pillClass: "green", airborne: false };
+    }
     if (depSec !== null) {
-      const untilDep = depSec >= nowSec ? depSec - nowSec : depSec + 86400 - nowSec;
+      const untilDep = sinceDep !== null ? -sinceDep : depSec >= nowSec ? depSec - nowSec : depSec + 86400 - nowSec;
       if (untilDep <= 45 * 60) {
         const key = flight.isDelayed ? "Delayed" : "Boarding";
         return {
@@ -435,7 +505,7 @@ const FlightGeo = {
           pillClass: flight.isDelayed ? "orange" : "green", airborne: false,
         };
       }
-      if (nowSec < depSec) {
+      if (sinceDep !== null ? sinceDep < 0 : nowSec < depSec) {
         const key = flight.isDelayed ? "Delayed" : "On Time";
         return {
           state: "START", progress: 0,
@@ -975,7 +1045,8 @@ class DarkFlightMapCanvas {
    ========================================================================== */
 class GatewayHubWebApp {
   constructor() {
-    this.lang = localStorage.getItem("gh_lang") === "ja" ? "ja" : "en";
+    this.lang = localStorage.getItem("gh_lang") === "sk" ? "sk" : "en";
+    document.documentElement.lang = this.lang;
     this.airports = [];
     this.selectedAirport = localStorage.getItem("gh_airport") || "LZIB";
     this.flights = [];
@@ -1026,7 +1097,7 @@ class GatewayHubWebApp {
   }
 
   setLanguage(lang) {
-    this.lang = lang === "ja" ? "ja" : "en";
+    this.lang = lang === "sk" ? "sk" : "en";
     localStorage.setItem("gh_lang", this.lang);
     document.documentElement.lang = this.lang;
     this.applyTranslations();
@@ -1034,6 +1105,7 @@ class GatewayHubWebApp {
     this._renderFloorButtons();
     this._renderSuggestions();
     this._checkHealth();
+    if (this.onLanguageChange) this.onLanguageChange();
   }
 
   applyTranslations() {
@@ -1110,7 +1182,7 @@ class GatewayHubWebApp {
       const b = e.target.closest("[data-lang]");
       if (b) {
         this.setLanguage(b.dataset.lang);
-        this.toast(b.dataset.lang === "ja" ? "言語を日本語に切り替えました" : "Language switched to English");
+        this.toast(b.dataset.lang === "sk" ? "Jazyk prepnutý na slovenčinu" : "Language switched to English");
       }
     });
 
@@ -1128,18 +1200,18 @@ class GatewayHubWebApp {
       this.wheelchair = !this.wheelchair;
       $("#wheelchair-btn").classList.toggle("active", this.wheelchair);
       this.toast(
-        this.lang === "ja"
-          ? (this.wheelchair ? "バリアフリールート（エレベーター優先）を有効にしました" : "通常ルートモードに戻しました")
+        this.lang === "sk"
+          ? (this.wheelchair ? "Bezbariérové trasy zapnuté (prednosť majú výťahy)" : "Späť na bežné trasy")
           : (this.wheelchair ? "Step-free accessible routing enabled" : "Standard routing enabled")
       );
     });
 
     $("#refresh-board-btn").addEventListener("click", async () => {
-      this.toast(this.lang === "ja" ? `${this.selectedAirport} を更新中…` : `Refreshing ${this.selectedAirport}…`);
+      this.toast(this.lang === "sk" ? `Obnovujem ${this.selectedAirport}…` : `Refreshing ${this.selectedAirport}…`);
       try {
         await this.apiPost(`/api/flights/refresh?airport=${encodeURIComponent(this.selectedAirport)}&source=auto`);
         await this.loadBoardForAirport(this.selectedAirport);
-        this.toast(this.lang === "ja" ? `${this.selectedAirport} を更新しました` : `${this.selectedAirport} board updated`);
+        this.toast(this.lang === "sk" ? `Tabuľa ${this.selectedAirport} obnovená` : `${this.selectedAirport} board updated`);
       } catch (err) {
         this.toast(`Error: ${err.message}`);
       }
@@ -1308,7 +1380,7 @@ class GatewayHubWebApp {
       $("#term-pick-loc").classList.remove("active");
       $("#terminal-canvas").classList.remove("picking");
       this.renderTerminalMap();
-      this.toast(this.lang === "ja" ? "現在地を更新しました" : "Your map position has been updated");
+      this.toast(this.lang === "sk" ? "Vaša poloha na mape bola aktualizovaná" : "Your map position has been updated");
     });
     $("#route-from-select").addEventListener("change", (e) => {
       if (e.target.value) this.userLocation = { placeId: e.target.value };
@@ -1562,8 +1634,8 @@ class GatewayHubWebApp {
     try {
       const h = await this.apiGet("/api/health");
       const aiTxt = h.llm_ready
-        ? (this.lang === "ja" ? `準備完了 (${h.model})` : `Ready (${h.model})`)
-        : (this.lang === "ja" ? "オフライン (案内板は稼働中)" : "Offline (boards active)");
+        ? (this.lang === "sk" ? `Pripravené (${h.model})` : `Ready (${h.model})`)
+        : (this.lang === "sk" ? "Offline (tabule fungujú)" : "Offline (boards active)");
       $("#settings-health-line").textContent = `Live • ${h.airport} (${h.flights} flights) • AI: ${aiTxt}`;
     } catch (_) {
       $("#settings-health-line").textContent = "Cannot reach /api/health";
@@ -1578,11 +1650,11 @@ class GatewayHubWebApp {
     if ($("#mobile-airport-select")) $("#mobile-airport-select").value = icao;
     $$("#settings-hub-pills .hub-pill").forEach((b) => b.classList.toggle("active", b.dataset.hub === icao));
     await this.loadBoardForAirport(icao);
-    this.toast(this.lang === "ja" ? `空港を切り替えました: ${icao}` : `Switched airport: ${icao}`);
+    this.toast(this.lang === "sk" ? `Letisko prepnuté: ${icao}` : `Switched airport: ${icao}`);
   }
 
   async loadBoardForAirport(icao) {
-    $("#sidebar-source-meta").textContent = this.lang === "ja" ? `${icao} を読み込み中…` : `Loading ${icao}…`;
+    $("#sidebar-source-meta").textContent = this.lang === "sk" ? `Načítavam ${icao}…` : `Loading ${icao}…`;
     const hub = this.airports.find((a) => a.icao === icao) || {
       icao, iata: icao.slice(0, 3), city: icao, timezone: "Europe/Bratislava", lat: 48.1702, lon: 17.2127,
     };
@@ -1633,9 +1705,11 @@ class GatewayHubWebApp {
     const distKm = Math.max(40, Math.round(FlightGeo.haversineKm({ lat: origLat, lon: origLon }, { lat: destLat, lon: destLon })));
     const spec = FlightGeo.pickAircraftSpec(distKm, raw.flight_id);
     const estDurMin = Math.max(35, Math.round((distKm / spec.speedKmh) * 60 + 22));
-    const durationMin = Math.max(30, raw.duration_minutes || estDurMin);
-
     const expDate = raw.expected ? new Date(raw.expected) : new Date(raw.scheduled);
+    // Real flight time when the server knows the landing (OpenSky); otherwise an estimate from the distance.
+    const realMin = dir === "departure" && raw.arrives_at ? Math.round((new Date(raw.arrives_at) - expDate) / 60000) : 0;
+    const durationMin = Math.max(30, raw.duration_minutes || (realMin > 0 ? realMin : estDurMin));
+
     const depDate = dir === "departure" ? expDate : new Date(expDate.getTime() - durationMin * 60000);
     const arrDate = dir === "departure" ? new Date(expDate.getTime() + durationMin * 60000) : expDate;
 
@@ -1669,6 +1743,7 @@ class GatewayHubWebApp {
       boardingTime,
       durationMin,
       durText,
+      depMs: depDate.getTime(),
       delayMin,
       delayLabel: raw.status === "cancelled" ? "Cancelled" : delayMin > 0 ? `+${delayMin}m delay` : durText,
       isDelayed: delayMin > 0 || raw.status === "delayed" || raw.status === "cancelled",
@@ -2170,9 +2245,9 @@ class GatewayHubWebApp {
     this.places
       .filter((p) => p.floor_id === floor.id && p.x != null && p.y != null && !["elevator", "stairs_or_escalator"].includes(p.category) && matchCat(p.category))
       .forEach((p) => {
-        const col = p.category === "gate" ? "#38bdf8" : ["cafe", "restaurant", "bar"].includes(p.category) ? "#f59e0b" : "#a855f7";
+        // Transparent hit areas preserve clicks without covering the map icons.
         svg += `<g class="poi-pin" data-place="${esc(p.id)}" style="cursor:pointer">
-          <circle cx="${p.x}" cy="${p.y}" r="${r * 0.78}" fill="${col}" stroke="#0b101b" stroke-width="3" opacity="0.9"/>
+          <circle cx="${p.x}" cy="${p.y}" r="${r * 0.78}" fill="transparent" stroke="none" pointer-events="all"/>
         </g>`;
       });
 
@@ -2194,6 +2269,7 @@ class GatewayHubWebApp {
 
     $("#terminal-floor-svg").innerHTML = svg;
     $("#terminal-floor-svg").onclick = (e) => {
+      if (this.pickingLocation) return;
       const g = e.target.closest("[data-place]");
       if (g) {
         $("#route-to-select").value = g.dataset.place;
@@ -2372,8 +2448,36 @@ class HelpWidget {
     $("#help-cancel").addEventListener("click", () => this.cancel());
     $("#help-new").addEventListener("click", () => this.forget(true));
 
+    app.onLanguageChange = () => this.translate();
+    this.translate();
     this.loadReasons();
     if (this.requestId) this.poll();
+  }
+
+  /** Texts of the help button and window in the current app language (English / Slovak). */
+  get tx() {
+    return this.app.t().help || I18N.en.help;
+  }
+
+  translate() {
+    const t = this.tx;
+    $("#help-fab span").textContent = t.fab;
+    $("#help-title").textContent = t.title;
+    $("#help-emergency").innerHTML = t.emergency;
+    $("#help-note").placeholder = t.note;
+    $("#help-where-label").textContent = t.where;
+    $("#help-flight-label").textContent = t.flight;
+    $("#help-hint").textContent = t.hint;
+    $("#help-send").textContent = t.send;
+    $("#help-cancel").textContent = t.cancel;
+    $("#help-new").textContent = t.again;
+    this.renderReasons();
+    if (!$("#help-form").classList.contains("hidden")) this.showForm();
+    if (this.lastReq) this.render(this.lastReq);
+  }
+
+  reasonTitle(r) {
+    return this.tx.reasons?.[r.id] || r.title;
   }
 
   async loadReasons() {
@@ -2382,9 +2486,13 @@ class HelpWidget {
     } catch (_) {
       this.reasons = [];
     }
+    this.renderReasons();
+  }
+
+  renderReasons() {
     $("#help-reasons").innerHTML = this.reasons.map((r) => `
-      <button type="button" class="help-reason ${r.urgent ? "urgent" : ""}" data-reason="${esc(r.id)}">${esc(r.title)}</button>
-    `).join("") || `<p class="muted-note">Help service is not available on this server.</p>`;
+      <button type="button" class="help-reason ${r.urgent ? "urgent" : ""} ${r.id === this.reason ? "active" : ""}" data-reason="${esc(r.id)}">${esc(this.reasonTitle(r))}</button>
+    `).join("") || `<p class="muted-note">${esc(this.tx.unavailable)}</p>`;
   }
 
   open() {
@@ -2412,21 +2520,21 @@ class HelpWidget {
     const loc = this.app.userLocation || {};
     const f = this.app.getCurrentFlight();
     const ctx = { flight_id: f?.flightId || null, flight_code: f?.code ? `${f.code}${f.flightId ? ` (${f.flightId})` : ""}` : null };
-    let where = "not set";
+    let where = this.tx.not_set;
     if (loc.placeId) {
       ctx.place_id = loc.placeId;
       where = this.app.places.find((p) => p.id === loc.placeId)?.name || loc.placeId;
     } else if (loc.floor && loc.x != null) {
       Object.assign(ctx, { floor_id: loc.floor, x: loc.x, y: loc.y });
-      where = `point you marked on the map (${loc.floor})`;
+      where = this.tx.map_point(loc.floor);
     }
-    return { ctx, where, flight: ctx.flight_code || "none selected" };
+    return { ctx, where, flight: ctx.flight_code || this.tx.none };
   }
 
   showForm() {
     $("#help-form").classList.remove("hidden");
     $("#help-status").classList.add("hidden");
-    $("#help-sub").textContent = "What do you need help with?";
+    $("#help-sub").textContent = this.tx.what;
     const { where, flight } = this.context();
     $("#help-where-text").textContent = where;
     $("#help-flight-text").textContent = flight;
@@ -2436,7 +2544,7 @@ class HelpWidget {
     if (!this.reason) return;
     const btn = $("#help-send");
     btn.disabled = true;
-    btn.textContent = "Sending…";
+    btn.textContent = this.tx.sending;
     try {
       const req = await this.app.apiPost("/api/help", { reason: this.reason, note: $("#help-note").value, ...this.context().ctx });
       this.requestId = req.id;
@@ -2446,30 +2554,27 @@ class HelpWidget {
       this.showStatus();
       this.schedule();
     } catch (err) {
-      this.app.toast(`Could not call staff: ${err.message}`);
+      this.app.toast(this.tx.failed(err.message));
       btn.disabled = false;
     } finally {
-      btn.textContent = "Call staff";
+      btn.textContent = this.tx.send;
     }
   }
 
   showStatus() {
     $("#help-form").classList.add("hidden");
     $("#help-status").classList.remove("hidden");
-    $("#help-sub").textContent = this.requestId ? `Request #${this.requestId}` : "";
+    $("#help-sub").textContent = this.requestId ? this.tx.request_n(this.requestId) : "";
   }
 
   render(req) {
-    const view = {
-      new: ["⏳", "Request sent", "Staff have been notified. Please stay where you are."],
-      accepted: ["🧑‍✈️", "Staff on the way", req.staff ? `${req.staff} is coming to you.` : "A staff member is coming to you."],
-      done: ["✅", "Request closed", "Staff marked your request as done. Have a good flight!"],
-      cancelled: ["✖️", "Request cancelled", "You cancelled this request."],
-    }[req.status] || ["⏳", req.status, ""];
+    this.lastReq = req;
+    const state = this.tx.states[req.status] || ["⏳", req.status, ""];
+    const view = [state[0], state[1], typeof state[2] === "function" ? state[2](req.staff) : state[2]];
     $("#help-status-icon").textContent = view[0];
     $("#help-status-title").textContent = view[1];
     $("#help-status-text").textContent = view[2];
-    $("#help-status-meta").textContent = `${req.reason_title} • ${req.location_text}`;
+    $("#help-status-meta").textContent = `${this.reasonTitle({ id: req.reason, title: req.reason_title })} • ${req.location_text}`;
     const open = req.status === "new" || req.status === "accepted";
     $("#help-cancel").classList.toggle("hidden", !open);
     $("#help-new").classList.toggle("hidden", open);
@@ -2514,6 +2619,7 @@ class HelpWidget {
     clearTimeout(this.timer);
     this.requestId = null;
     this.lastStatus = null;
+    this.lastReq = null;
     localStorage.removeItem("gh_help_id");
     $("#help-fab-dot").classList.add("hidden");
     $("#help-fab").classList.remove("active");

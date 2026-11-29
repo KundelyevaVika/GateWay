@@ -5,7 +5,7 @@ actions, routes, errors, limit_reached) and adds `flight` for the flight card.
 Everything shown in the UI (routes, flight card, sources) comes from tool results,
 never from the model's text.
 
-Dialogue history lets the model resolve follow-ups ("а автобусом?" after a taxi question).
+Dialogue history lets the model resolve follow-ups ("and by bus?" after a taxi question).
 The request shape stays {message, context}, so the agent remembers the last turns itself
 (gateway.agent.session); they are placed before the current question, so the model answers
 the new question in context. An explicit `history` of [{"role", "text"}] still wins if the
