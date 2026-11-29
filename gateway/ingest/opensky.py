@@ -53,7 +53,22 @@ class OpenSkyClient:
         return data
 
     def fetch(self, airport: str, begin: int, end: int) -> dict[str, Any]:
-        """OpenSky allows at most one day per request, so the interval is split by UTC day."""
+        """OpenSky allows at most one day per request, so the interval is split by UTC day.
+
+        Every failure (wrong credentials, network, rate limit) becomes OpenSkyError, so the
+        updater can fall back to the recorded sample instead of failing the refresh."""
+        try:
+            return self._fetch(airport, begin, end)
+        except OpenSkyError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - opensky_api raises requests/HTTP errors of all kinds
+            text = str(exc)
+            if "401" in text or "Unauthorized" in text:
+                raise OpenSkyError("OpenSky rejected the credentials (401): check client_id and "
+                                   "client_secret in credentials.json") from exc
+            raise OpenSkyError(f"OpenSky request failed: {text}") from exc
+
+    def _fetch(self, airport: str, begin: int, end: int) -> dict[str, Any]:
         arrivals, departures = [], []
         api = self._api()
         with api:
