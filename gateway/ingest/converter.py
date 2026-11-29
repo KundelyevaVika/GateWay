@@ -7,7 +7,8 @@ FlightService derives it from the current time on every request.
 
 Gates are always real gates of the selected airport (gateway/ingest/airports.py): Schengen
 flights get Schengen gates, others non-Schengen gates. For Bratislava they come from the terminal
-map; for Copenhagen from the airport's gate list, linked to the map when it has them.
+map (and from the live bts.aero board when it is enabled); for Copenhagen from the airport's
+gate list, linked to the map when it has them.
 """
 from __future__ import annotations
 
@@ -42,7 +43,7 @@ AIRPORTS: dict[str, tuple[str, str]] = {
     "LKTB": ("Brno", "Czech Republic"), "LLBG": ("Tel Aviv", "Israel"), "LMML": ("Malta", "Malta"),
     "LRBV": ("Brașov", "Romania"), "LTFJ": ("Istanbul Sabiha Gökçen", "Turkey"),
     "OMAD": ("Abu Dhabi", "United Arab Emirates"),
-    # Copenhagen network
+    # Old demo airport (set GATEWAY_AIRPORT=EKCH)
     "EKCH": ("Copenhagen", "Denmark"), "EKBI": ("Billund", "Denmark"), "EKAH": ("Aarhus", "Denmark"),
     "EKYT": ("Aalborg", "Denmark"), "EKRN": ("Bornholm", "Denmark"), "EKSB": ("Sønderborg", "Denmark"),
     "EKVG": ("Vágar", "Faroe Islands"), "BGSF": ("Kangerlussuaq", "Greenland"), "BGGH": ("Nuuk", "Greenland"),
@@ -74,8 +75,9 @@ AIRPORTS: dict[str, tuple[str, str]] = {
 AIRLINES: dict[str, str] = {
     "RYR": "Ryanair", "RUK": "Ryanair UK", "WZZ": "Wizz Air", "WMT": "Wizz Air Malta",
     "PGT": "Pegasus Airlines", "MSC": "Air Cairo", "TVQ": "Smartwings Slovakia",
+    "BUL": "Bul Air", "SKY": "Skyline Express",
     "BCS": "European Air Transport (DHL)", "SSG": "Slovak Government Flying Service", "AME": "Spanish Air Force",
-    # Copenhagen network
+    # Old demo airport (set GATEWAY_AIRPORT=EKCH)
     "SAS": "SAS", "SZS": "SAS Connect", "NOZ": "Norwegian", "NSZ": "Norwegian", "NAX": "Norwegian",
     "EZY": "easyJet", "EJU": "easyJet Europe", "EZS": "easyJet Switzerland", "DLH": "Lufthansa", "KLM": "KLM",
     "AFR": "Air France", "BAW": "British Airways", "FIN": "Finnair", "ICE": "Icelandair", "AUA": "Austrian",

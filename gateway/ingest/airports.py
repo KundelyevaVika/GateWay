@@ -1,10 +1,17 @@
-"""Which airport the flight board is for. Switch with GATEWAY_AIRPORT=EKCH | LZIB.
+"""Which airport the flight board is for. Switch with GATEWAY_AIRPORT=LZIB | EKCH.
 
 A profile says where to download flights (ICAO code for OpenSky), the local time zone,
 and which real gates exist, split by Schengen / non-Schengen, so simulated gate
 assignments always use gates that exist at that airport.
 
-Copenhagen (EKCH / CPH), checked 2026-11-28:
+Bratislava (LZIB / BTS) is the default and the only airport whose map is digitised (data/):
+* gates 1-8 are Schengen (floor 3), gates 9-13 non-Schengen (floor 2) — bts-terminal-map-2018
+  (data/places.json), confirmed against the live bts.aero departures board on 2026-11-28
+  (gates 02, 04, 07, 11, 13 were shown);
+* LZIB has the airport's official departures board (bts.aero), the source of real gates
+  and statuses when GATEWAY_BTS_BOARD=1 (see ingest/bts_board.py).
+
+Copenhagen (EKCH / CPH) is the old demo airport (set GATEWAY_AIRPORT=EKCH):
 * piers A, B and D serve Schengen flights; piers C and E non-Schengen (passport control on the
   way to C and E); pier F low-cost (not used here: its gate numbers were not confirmed);
 * gate numbers from public gate lists (flightqueue.com CPH terminal map) and the EKCH aerodrome
@@ -39,6 +46,11 @@ def _seq(prefix: str, numbers) -> tuple[str, ...]:
     return tuple(f"{prefix}{n}" for n in numbers)
 
 
+BRATISLAVA = AirportProfile(
+    icao="LZIB", iata="BTS", city="Bratislava", name="M. R. Štefánik Airport, Bratislava",
+    timezone="Europe/Bratislava", gates_from_map=True, belts_from_map=True, has_bts_board=True,
+)
+
 COPENHAGEN = AirportProfile(
     icao="EKCH", iata="CPH", city="Copenhagen", name="Copenhagen Airport, Kastrup",
     timezone="Europe/Copenhagen",
@@ -47,13 +59,8 @@ COPENHAGEN = AirportProfile(
     gates_non_schengen=_seq("C", (27, 28, 29, 30, 32, 33, 34, 35, 36, 37, 39)) + _seq("E", range(70, 79)),
 )
 
-BRATISLAVA = AirportProfile(
-    icao="LZIB", iata="BTS", city="Bratislava", name="M. R. Štefánik Airport, Bratislava",
-    timezone="Europe/Bratislava", gates_from_map=True, belts_from_map=True, has_bts_board=True,
-)
-
-PROFILES: dict[str, AirportProfile] = {p.icao: p for p in (COPENHAGEN, BRATISLAVA)}
-DEFAULT_AIRPORT = "EKCH"
+PROFILES: dict[str, AirportProfile] = {p.icao: p for p in (BRATISLAVA, COPENHAGEN)}
+DEFAULT_AIRPORT = "LZIB"
 
 
 def get_profile(code: str) -> AirportProfile:
