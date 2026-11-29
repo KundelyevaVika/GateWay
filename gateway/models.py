@@ -140,11 +140,12 @@ class RouteLeg:
     points: list[tuple[float, float]]
     cost: float
     instruction: dict[str, Any]
+    length_m: float | None = None    # metres, only when every edge of the leg has length_m in graph.json
 
     def to_dict(self) -> dict[str, Any]:
         return {"floor_id": self.floor_id, "node_ids": self.node_ids,
                 "points": [list(p) for p in self.points], "cost": round(self.cost, 1),
-                "instruction": self.instruction}
+                "instruction": self.instruction, "length_m": self.length_m}
 
 
 @dataclass
@@ -154,6 +155,7 @@ class Route:
     visited_places: list[Place] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     cost_unit: str = "schematic_pixel"
+    accessible: bool = False         # built for a wheelchair (lifts/ramps only, no stairs)
 
     @property
     def cost(self) -> float:
@@ -176,6 +178,7 @@ class Route:
             # Map is a perspective schematic with no metric scale, so no honest walking time exists.
             "walk_minutes": None,
             "verified": False,
+            "accessible": self.accessible,
             "warnings": self.warnings,
         }
 

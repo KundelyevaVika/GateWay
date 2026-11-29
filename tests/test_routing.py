@@ -9,7 +9,11 @@ def test_route_from_checkin_to_schengen_gate_changes_floor(container):
     assert data["floors"] == ["f1", "f3"]
     assert data["legs"][0]["instruction"]["then_floor"] == "f3"
     assert data["walk_minutes"] is None and data["verified"] is False
-    assert any("Floor change" in w for w in data["warnings"])
+    # The "Floor change ... not verified" warning appears only while graph.json has no lift/escalator
+    # pairing (connects_to) between these floors; the current map pairs them.
+    paired = any(container.planner.graph.connector_pairs("f1", "f3", kind)
+                 for kind in ("elevator", "stairs_or_escalator"))
+    assert paired or any("Floor change" in w for w in data["warnings"])
 
 
 def test_accessible_route_uses_only_lifts(container):
