@@ -203,18 +203,25 @@ def info_topic(topic_id: str, request: Request) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------------------- chat
+@router.get("/llm/providers")
+def llm_providers(request: Request) -> dict[str, Any]:
+    return app_container(request).llm_providers()
+
+
 class ChatRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     message: str = Field(min_length=1, max_length=2000,
                          validation_alias=AliasChoices("message", "user_message"))
     context: dict[str, Any] = Field(default_factory=dict,
                                     validation_alias=AliasChoices("context", "user_context"))
+    ai_provider: Optional[str] = Field(default=None,
+                                       validation_alias=AliasChoices("ai_provider", "provider", "model"))
 
 
 @router.post("/chat")
 async def chat(body: ChatRequest, request: Request) -> dict[str, Any]:
     try:
-        return await app_container(request).agent.handle(body.message, body.context)
+        return await app_container(request).agent_for(body.ai_provider).handle(body.message, body.context)
     except AgentError as exc:
         status = AGENT_ERROR_STATUS.get(exc.code, 500)
         raise HTTPException(status, {"code": exc.code, "message": str(exc)}) from None

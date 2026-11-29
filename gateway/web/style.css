@@ -1816,6 +1816,37 @@ button {
   overflow: hidden;
   min-width: 0;
 }
+.ai-model-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: rgba(12, 17, 30, 0.72);
+}
+.ai-model-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.45px;
+}
+.ai-model-toolbar select {
+  background: var(--bg-card-dark);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 99px;
+  padding: 6px 13px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #bae6fd;
+  outline: none;
+  max-width: 280px;
+  cursor: pointer;
+}
 .bound-flight-banner {
   background: rgba(10, 132, 255, 0.18);
   border-bottom: 1px solid rgba(56, 189, 248, 0.3);

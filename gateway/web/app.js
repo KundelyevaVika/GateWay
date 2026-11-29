@@ -41,6 +41,7 @@ const I18N = {
     search_fav_placeholder: "Search favourite flights",
     search_all_placeholder: "Callsign, flight number, city or airport…",
     ai_placeholder: "Ask about your flight, gate, security, baggage or route…",
+    ai_engine_label: "AI Engine",
     bento_map: "Airport Map",
     bento_sec_kicker: "Security",
     bento_sec_title: "Fast Track",
@@ -154,6 +155,7 @@ const I18N = {
     search_fav_placeholder: "お気に入り便を検索",
     search_all_placeholder: "便名・コールサイン・都市・空港コードで検索…",
     ai_placeholder: "搭乗口、保安検査、手荷物、ルートなどをご質問ください…",
+    ai_engine_label: "AI モデル",
     bento_map: "空港マップ",
     bento_sec_kicker: "保安検査",
     bento_sec_title: "ファストトラック",
@@ -960,6 +962,7 @@ class GatewayHubWebApp {
     this.currentRoute = null;
 
     this.aiBoundFlightId = null;
+    this.aiProvider = localStorage.getItem("gh_ai_provider") || "";
 
     this.homeMap = new DarkFlightMapCanvas($("#home-flight-canvas"));
     this.trackerMap = new DarkFlightMapCanvas($("#tracker-flight-canvas"));
@@ -1039,6 +1042,7 @@ class GatewayHubWebApp {
     this._bindEvents();
     this.applyTranslations();
     await this._loadStaticTerminalAndInfo();
+    await this._loadLlmProviders();
     await this._loadAirports();
     await this.loadBoardForAirport(this.selectedAirport);
     this._checkHealth();
@@ -1273,11 +1277,35 @@ class GatewayHubWebApp {
       this.aiBoundFlightId = null;
       this.renderAiBoundBanner();
     });
+    $("#ai-provider-select")?.addEventListener("change", (e) => {
+      this.aiProvider = e.target.value;
+      localStorage.setItem("gh_ai_provider", this.aiProvider);
+      const label = e.target.options[e.target.selectedIndex]?.text || this.aiProvider;
+      this.toast(`AI: ${label}`);
+    });
     $("#ai-chat-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const txt = $("#ai-chat-input").value.trim();
       if (txt) this.sendChatMessage(txt);
     });
+  }
+
+  async _loadLlmProviders() {
+    const sel = $("#ai-provider-select");
+    if (!sel) return;
+    try {
+      const data = await this.apiGet("/api/llm/providers");
+      const list = data.providers || [];
+      if (!list.length) return;
+      sel.innerHTML = list
+        .map((p) => `<option value="${esc(p.id)}">${esc(p.label)}</option>`)
+        .join("");
+      const validSaved = list.some((p) => p.id === this.aiProvider);
+      this.aiProvider = validSaved ? this.aiProvider : (data.active || list[0].id);
+      sel.value = this.aiProvider;
+    } catch (_) {
+      sel.innerHTML = `<option value="">Default Server AI</option>`;
+    }
   }
 
   async _loadAirports() {
@@ -2125,7 +2153,9 @@ class GatewayHubWebApp {
     }
 
     try {
-      const reply = await this.apiPost("/api/chat", { message: text, context });
+      const payload = { message: text, context };
+      if (this.aiProvider) payload.ai_provider = this.aiProvider;
+      const reply = await this.apiPost("/api/chat", payload);
       pending.remove();
       let html = esc(reply.reply_text || "");
       const acts = [];

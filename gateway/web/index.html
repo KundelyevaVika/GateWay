@@ -416,6 +416,13 @@
       <section class="view" id="view-ai">
         <div class="ai-desktop-layout">
           <div class="ai-chat-column">
+            <div class="ai-model-toolbar">
+              <div class="ai-model-label">
+                <span class="live-dot-pulse"></span>
+                <span data-i18n="ai_engine_label">AI Engine</span>
+              </div>
+              <select id="ai-provider-select" aria-label="AI Engine"></select>
+            </div>
             <div class="bound-flight-banner hidden" id="ai-bound-banner">
               <span id="ai-bound-text">Flight context: —</span>
               <button type="button" id="ai-detach-btn" data-i18n="detach_btn">Detach ✕</button>

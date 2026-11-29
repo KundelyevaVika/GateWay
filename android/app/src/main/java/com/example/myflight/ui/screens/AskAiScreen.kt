@@ -69,6 +69,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -78,11 +80,14 @@ import androidx.compose.ui.unit.sp
 import com.example.myflight.data.AirportMetaDto
 import com.example.myflight.data.FeedSummaryDto
 import com.example.myflight.data.FlightGeoMath
+import com.example.myflight.data.GatewayApiClient
 import com.example.myflight.data.GeoPoint
+import com.example.myflight.data.LlmProviderOption
 import com.example.myflight.model.ChatMessage
 import com.example.myflight.model.Flight
 import com.example.myflight.model.FlightRepository
 import com.example.myflight.ui.components.pressableScale
+import com.example.myflight.ui.i18n.LocalAppStrings
 import com.example.myflight.ui.theme.FlightColors
 import com.example.myflight.ui.theme.GoogleSansFontFamily
 import java.time.LocalTime
@@ -106,6 +111,9 @@ fun AskAiScreen(
     onOpenMap: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val isPreview = LocalInspectionMode.current
+    val strings = LocalAppStrings.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
     var inputText by rememberSaveable { mutableStateOf("") }
@@ -113,9 +121,46 @@ fun AskAiScreen(
     var showQuickSuggestions by remember { mutableStateOf(true) }
     var lastAnnouncedFlightId by rememberSaveable { mutableStateOf<String?>(boundFlight?.id) }
 
+    var aiProviders by remember {
+        mutableStateOf(
+            listOf(
+                LlmProviderOption("perun:deepseek-v4.1-flash", "PERUN • DeepSeek v4.1 Flash", "perun", "deepseek-v4.1-flash"),
+                LlmProviderOption("perun:gpt-oss-120b", "PERUN • GPT-OSS 120B", "perun", "gpt-oss-120b"),
+                LlmProviderOption("perun:glm-5.3-flash", "PERUN • GLM 5.3 Flash", "perun", "glm-5.3-flash"),
+                LlmProviderOption("ollama:llama3.2", "Ollama Local • llama3.2", "ollama", "llama3.2")
+            )
+        )
+    }
+    var selectedAiProviderId by rememberSaveable { mutableStateOf("perun:deepseek-v4.1-flash") }
+
+    LaunchedEffect(isPreview) {
+        if (!isPreview) {
+            val (active, fetched) = GatewayApiClient.fetchLlmProviders(context)
+            if (fetched.isNotEmpty()) {
+                aiProviders = fetched
+                if (active.isNotBlank()) selectedAiProviderId = active
+            }
+        }
+    }
+
     val messages = remember {
         mutableStateListOf(
-            buildInitialGreeting(boundFlight, airportMeta, feedSummary)
+            ChatMessage(
+                id = 1L,
+                text = if (boundFlight != null) {
+                    strings.askAiGreetingFlight(
+                        boundFlight.callsign,
+                        boundFlight.code,
+                        boundFlight.depTime,
+                        boundFlight.gate,
+                        boundFlight.delayText
+                    )
+                } else {
+                    strings.askAiGreetingEmpty
+                },
+                isUser = false,
+                timestamp = nowTimeText()
+            )
         )
     }
 
@@ -167,15 +212,29 @@ fun AskAiScreen(
         scope.launch {
             delay(40)
             listState.animateScrollToItem(messages.lastIndex)
-            delay(440)
-            val reply = buildConversationalReply(
-                id = baseId + 1L,
-                query = clean,
-                boundFlight = boundFlight,
-                allFlights = allFlights,
-                airportMeta = airportMeta,
-                feedSummary = feedSummary
+            val remoteReply = GatewayApiClient.sendChatMessage(
+                context = context,
+                message = clean,
+                flightId = boundFlight?.flightNo,
+                aiProvider = selectedAiProviderId
             )
+            val reply = if (!remoteReply.isNullOrBlank()) {
+                ChatMessage(
+                    id = baseId + 1L,
+                    text = remoteReply,
+                    isUser = false,
+                    timestamp = nowTimeText()
+                )
+            } else {
+                buildConversationalReply(
+                    id = baseId + 1L,
+                    query = clean,
+                    boundFlight = boundFlight,
+                    allFlights = allFlights,
+                    airportMeta = airportMeta,
+                    feedSummary = feedSummary
+                )
+            }
             isTyping = false
             messages.add(reply)
             delay(40)
@@ -199,6 +258,45 @@ fun AskAiScreen(
                 messages.add(buildInitialGreeting(boundFlight, airportMeta, feedSummary))
             }
         )
+
+        // 1.5 AI ENGINE SELECTOR (PERUN Hackathon API / Local Ollama)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            aiProviders.forEach { provider ->
+                val isSelected = provider.id == selectedAiProviderId
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (isSelected) FlightColors.BlueIos.copy(alpha = 0.24f)
+                            else Color(0xFF171920)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) FlightColors.BlueIos else Color.White.copy(alpha = 0.1f),
+                            shape = RoundedCornerShape(50)
+                        )
+                        .pressableScale(pressedScale = 0.94f) {
+                            selectedAiProviderId = provider.id
+                        }
+                        .padding(horizontal = 11.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = provider.label,
+                        color = if (isSelected) Color(0xFF93C5FD) else Color(0xFFA1A1AA),
+                        fontSize = 11.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
 
         Box(
             modifier = Modifier

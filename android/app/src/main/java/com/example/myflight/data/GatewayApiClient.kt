@@ -5,7 +5,6 @@ import com.example.myflight.model.Flight
 import com.example.myflight.model.RouteCoords
 import com.example.myflight.model.StatusStyle
 import com.example.myflight.model.TrackState
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.OffsetDateTime
@@ -24,6 +23,13 @@ data class GatewayBoardResult(
     val errorMessage: String? = null
 )
 
+data class LlmProviderOption(
+    val id: String,
+    val label: String,
+    val backend: String,
+    val model: String
+)
+
 /**
  * Чистый удалённый HTTP-клиент для сервера gateway23 (FastAPI).
  * Все списки аэропортов, расписания вылетов/прилётов (bts.aero + OpenSky) и живые ADS-B векторы
@@ -32,7 +38,6 @@ data class GatewayBoardResult(
 object GatewayApiClient {
     private const val PREFS_NAME = "gateway_server_prefs"
     private const val KEY_CUSTOM_URL = "custom_base_url"
-    private const val CACHE_DIR = "gateway_boards_v1"
     private val hhMmFmt: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
     @Volatile
     private var lastWorkingBaseUrl: String? = null
@@ -150,13 +155,6 @@ object GatewayApiClient {
                 parseGatewayFlightsArray(rawJson, hub)
             }.getOrNull()
             if (parsedBundle != null && parsedBundle.allFlights.isNotEmpty()) {
-                if (context != null) {
-                    runCatching {
-                        val file = File(context.cacheDir, "$CACHE_DIR/${hub.icao}.json")
-                        file.parentFile?.mkdirs()
-                        file.writeText(rawJson)
-                    }
-                }
                 return@withContext GatewayBoardResult(
                     bundle = parsedBundle,
                     fromLiveServer = true,
@@ -166,30 +164,11 @@ object GatewayApiClient {
             }
         }
 
-        // Фолбек 1: дисковый кэш последнего успешного ответа сервера для выбранного аэропорта
-        if (context != null) {
-            val cacheFile = File(context.cacheDir, "$CACHE_DIR/${hub.icao}.json")
-            if (cacheFile.isFile && cacheFile.length() > 32L) {
-                val cachedBundle = runCatching {
-                    parseGatewayFlightsArray(cacheFile.readText(), hub)
-                }.getOrNull()
-                if (cachedBundle != null && cachedBundle.allFlights.isNotEmpty()) {
-                    return@withContext GatewayBoardResult(
-                        bundle = cachedBundle,
-                        fromLiveServer = false,
-                        serverUrlUsed = null,
-                        errorMessage = "Cached board (server offline)"
-                    )
-                }
-            }
-        }
-
-        // Фолбек 2: локальное резервное расписание хаба при отсутствии сети и кэша
         GatewayBoardResult(
-            bundle = buildOfflineFallbackBundle(hub),
+            bundle = null,
             fromLiveServer = false,
             serverUrlUsed = null,
-            errorMessage = "Offline fallback board (server ${urls.firstOrNull().orEmpty()} unreachable)"
+            errorMessage = "Could not connect to remote Gateway server (${urls.firstOrNull().orEmpty()})."
         )
     }
 
@@ -439,113 +418,6 @@ object GatewayApiClient {
         )
     }
 
-    private fun buildOfflineFallbackBundle(hub: HubCoordInfo): BratislavaFeedBundle {
-        val partners = hubCatalog.values.filter { it.icao != hub.icao }
-        val airlines = listOf("Ryanair" to "FR", "Wizz Air" to "W6", "Smartwings" to "6D", "Lufthansa" to "LH", "Austrian" to "OS", "SAS" to "SK")
-        val generated = partners.flatMapIndexed { idx, p ->
-            val (airlineName, prefix) = airlines[idx % airlines.size]
-            val depHour = (6 + idx * 2) % 24
-            val depMin = (10 + idx * 11) % 60
-            val dur = FlightGeoMath.estimateFlightDurationMinutes(GeoPoint(hub.lat, hub.lon), GeoPoint(p.lat, p.lon), prefix)
-            val arrTotal = (depHour * 60 + depMin + dur) % 1440
-            val depStr = "%02d:%02d".format(depHour, depMin)
-            val arrStr = "%02d:%02d".format(arrTotal / 60, arrTotal % 60)
-            val boardTotal = (depHour * 60 + depMin - 40 + 1440) % 1440
-            val boardStr = "%02d:%02d".format(boardTotal / 60, boardTotal % 60)
-            val csDep = "$prefix${410 + idx * 17}"
-            val csArr = "$prefix${820 + idx * 19}"
-            listOf(
-                Flight(
-                    id = "${hub.icao}_DEP_$csDep",
-                    code = "${hub.iata}-${p.iata}",
-                    flightNo = csDep,
-                    provider = airlineName,
-                    originCity = "${hub.city} (${hub.iata})",
-                    destCity = "${p.city} (${p.iata})",
-                    midCity = "Europe",
-                    coastCity = hub.city,
-                    depTime = depStr,
-                    boardingTime = boardStr,
-                    arrTime = arrStr,
-                    tzLabel = hub.tzShort,
-                    gate = "${idx + 2}",
-                    delayText = formatDurationCompact(dur),
-                    isDelayed = false,
-                    terminal = "A",
-                    secWait = "${(idx % 5) + 4}m",
-                    secZone = if (idx % 2 == 0) "A" else "B",
-                    statusText = "On Time",
-                    statusStyle = StatusStyle.BLUE,
-                    trackState = TrackState.START,
-                    trackProgress = 0f,
-                    routeCoords = RouteCoords(48f, 160f, 288f, 64f),
-                    callsign = csDep,
-                    estDepartureIcao = hub.icao,
-                    estArrivalIcao = p.icao,
-                    direction = MovementDirection.DEPARTURE,
-                    originLat = hub.lat,
-                    originLon = hub.lon,
-                    destLat = p.lat,
-                    destLon = p.lon
-                ),
-                Flight(
-                    id = "${hub.icao}_ARR_$csArr",
-                    code = "${p.iata}-${hub.iata}",
-                    flightNo = csArr,
-                    provider = airlineName,
-                    originCity = "${p.city} (${p.iata})",
-                    destCity = "${hub.city} (${hub.iata})",
-                    midCity = "Europe",
-                    coastCity = hub.city,
-                    depTime = "%02d:%02d".format((depHour + 1) % 24, depMin),
-                    boardingTime = depStr,
-                    arrTime = "%02d:%02d".format(((depHour + 1) * 60 + depMin + dur) % 1440 / 60, ((depHour + 1) * 60 + depMin + dur) % 60),
-                    tzLabel = hub.tzShort,
-                    gate = "${idx + 4}",
-                    delayText = formatDurationCompact(dur),
-                    isDelayed = false,
-                    terminal = "A",
-                    secWait = "${(idx % 5) + 5}m",
-                    secZone = "B",
-                    statusText = "On Time",
-                    statusStyle = StatusStyle.GREEN,
-                    trackState = TrackState.START,
-                    trackProgress = 0f,
-                    routeCoords = RouteCoords(48f, 160f, 288f, 64f),
-                    callsign = csArr,
-                    estDepartureIcao = p.icao,
-                    estArrivalIcao = hub.icao,
-                    direction = MovementDirection.ARRIVAL,
-                    originLat = p.lat,
-                    originLon = p.lon,
-                    destLat = hub.lat,
-                    destLon = hub.lon
-                )
-            )
-        }
-        val refreshed = FlightGeoMath.refreshFlightsWithLiveClock(generated)
-        val hero = refreshed.firstOrNull { it.trackState == TrackState.PLANE } ?: refreshed.first()
-        return BratislavaFeedBundle(
-            feed = AirportFeedDto(
-                airport = AirportMetaDto(hub.icao, hub.name, BoundingBoxDto(hub.lat - 0.25, hub.lat + 0.25, hub.lon - 0.35, hub.lon + 0.35)),
-                query = QueryMetaDto(authenticated = false, fetchedAtUtc = "", begin = 0L, beginUtc = "", end = 0L, endUtc = ""),
-                summary = FeedSummaryDto(
-                    arrivalsCount = refreshed.count { it.direction == MovementDirection.ARRIVAL },
-                    departuresCount = refreshed.count { it.direction == MovementDirection.DEPARTURE },
-                    liveAircraftInAreaCount = refreshed.count { it.trackState == TrackState.PLANE }
-                ),
-                arrivals = emptyList(),
-                departures = emptyList(),
-                liveStates = LiveStatesDto(0L, "", emptyList())
-            ),
-            allFlights = refreshed,
-            departures = refreshed.filter { it.direction == MovementDirection.DEPARTURE },
-            arrivals = refreshed.filter { it.direction == MovementDirection.ARRIVAL },
-            defaultHeroFlightId = hero.id,
-            defaultSavedIds = refreshed.filter { it.id != hero.id }.take(5).map { it.id }.toSet()
-        )
-    }
-
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
     private fun parseIsoSafe(iso: String): OffsetDateTime? {
@@ -575,5 +447,83 @@ object GatewayApiClient {
         } finally {
             conn?.disconnect()
         }
+    }
+
+    suspend fun fetchLlmProviders(context: Context?): Pair<String, List<LlmProviderOption>> =
+        withContext(Dispatchers.IO) {
+            for (base in candidateBaseUrls(context)) {
+                val raw = httpGet("$base/api/llm/providers", timeoutMs = 4000) ?: continue
+                val parsed = runCatching {
+                    val root = JSONObject(raw)
+                    val active = root.optString("active", "")
+                    val arr = root.optJSONArray("providers") ?: JSONArray()
+                    val list = buildList {
+                        for (i in 0 until arr.length()) {
+                            val o = arr.optJSONObject(i) ?: continue
+                            add(
+                                LlmProviderOption(
+                                    id = o.optString("id", ""),
+                                    label = o.optString("label", o.optString("model", "AI")),
+                                    backend = o.optString("backend", ""),
+                                    model = o.optString("model", "")
+                                )
+                            )
+                        }
+                    }
+                    active to list
+                }.getOrNull()
+                if (parsed != null && parsed.second.isNotEmpty()) {
+                    return@withContext parsed
+                }
+            }
+            val fallback = listOf(
+                LlmProviderOption("perun:deepseek-v4.1-flash", "PERUN • DeepSeek v4.1 Flash", "perun", "deepseek-v4.1-flash"),
+                LlmProviderOption("perun:gpt-oss-120b", "PERUN • GPT-OSS 120B", "perun", "gpt-oss-120b"),
+                LlmProviderOption("perun:glm-5.3-flash", "PERUN • GLM 5.3 Flash", "perun", "glm-5.3-flash"),
+                LlmProviderOption("ollama:llama3.2", "Ollama Local • llama3.2", "ollama", "llama3.2")
+            )
+            fallback.first().id to fallback
+        }
+
+    suspend fun sendChatMessage(
+        context: Context?,
+        message: String,
+        flightId: String?,
+        aiProvider: String?
+    ): String? = withContext(Dispatchers.IO) {
+        val payload = JSONObject().apply {
+            put("message", message)
+            put("context", JSONObject().apply {
+                if (!flightId.isNullOrBlank()) put("flight_id", flightId)
+            })
+            if (!aiProvider.isNullOrBlank()) put("ai_provider", aiProvider)
+        }
+        val bytes = payload.toString().toByteArray(Charsets.UTF_8)
+
+        for (base in candidateBaseUrls(context)) {
+            var conn: HttpURLConnection? = null
+            try {
+                conn = (URL("$base/api/chat").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 5000
+                    readTimeout = 35_000
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("Accept", "application/json")
+                    setFixedLengthStreamingMode(bytes.size)
+                }
+                conn.outputStream.use { it.write(bytes) }
+                if (conn.responseCode == HttpURLConnection.HTTP_OK) {
+                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val replyText = JSONObject(body).optString("reply_text", "").trim()
+                    if (replyText.isNotEmpty()) return@withContext replyText
+                }
+            } catch (_: Throwable) {
+                // try next candidate base URL
+            } finally {
+                conn?.disconnect()
+            }
+        }
+        null
     }
 }

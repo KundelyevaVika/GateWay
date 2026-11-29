@@ -70,6 +70,77 @@ class Container:
                                grounder=Grounder(self.tools, self.info),
                                max_tool_calls=settings.agent_max_tool_calls,
                                total_timeout_s=settings.agent_total_timeout_s)
+        self._custom_agents: dict[str, ChatAgent] = {}
+
+    def llm_providers(self) -> dict[str, Any]:
+        providers: list[dict[str, str]] = []
+        has_perun = bool(self.settings.llm_base_url and self.settings.llm_api_key)
+        default_perun_model = self.settings.llm_model or "deepseek-v4.1-flash"
+        if has_perun:
+            perun_models = [
+                ("deepseek-v4.1-flash", "PERUN • DeepSeek v4.1 Flash"),
+                ("gpt-oss-120b", "PERUN • GPT-OSS 120B"),
+                ("glm-5.3-flash", "PERUN • GLM 5.3 Flash"),
+            ]
+            if default_perun_model not in {m for m, _ in perun_models}:
+                perun_models.insert(0, (default_perun_model, f"PERUN • {default_perun_model}"))
+            for model_id, label in perun_models:
+                providers.append({
+                    "id": f"perun:{model_id}",
+                    "label": label,
+                    "backend": "perun",
+                    "model": model_id,
+                })
+        providers.append({
+            "id": f"ollama:{self.settings.ollama_model}",
+            "label": f"Ollama Local • {self.settings.ollama_model}",
+            "backend": "ollama",
+            "model": self.settings.ollama_model,
+        })
+        active_id = (
+            f"perun:{default_perun_model}"
+            if self.settings.llm_provider == "openai" and has_perun
+            else f"ollama:{self.settings.ollama_model}"
+        )
+        return {"active": active_id, "providers": providers}
+
+    def agent_for(self, provider_id: str | None = None) -> ChatAgent:
+        if not provider_id:
+            return self.agent
+        key = provider_id.strip()
+        if not key or key == self.llm_providers()["active"]:
+            return self.agent
+        if key in self._custom_agents:
+            return self._custom_agents[key]
+        if key.startswith("perun:") and self.settings.llm_base_url and self.settings.llm_api_key:
+            model = key.split(":", 1)[1].strip()
+            client = OpenAICompatibleClient(
+                self.settings.llm_base_url,
+                self.settings.llm_api_key,
+                model,
+                self.settings.llm_timeout_s,
+                reasoning_effort=self.settings.llm_reasoning_effort or None,
+            )
+            agent = ChatAgent(
+                client, self.tools, self.sources, self.now,
+                grounder=Grounder(self.tools, self.info),
+                max_tool_calls=self.settings.agent_max_tool_calls,
+                total_timeout_s=self.settings.agent_total_timeout_s,
+            )
+            self._custom_agents[key] = agent
+            return agent
+        if key.startswith("ollama:"):
+            model = key.split(":", 1)[1].strip() or self.settings.ollama_model
+            client = OllamaClient(self.settings.ollama_url, model, self.settings.llm_timeout_s)
+            agent = ChatAgent(
+                client, self.tools, self.sources, self.now,
+                grounder=Grounder(self.tools, self.info),
+                max_tool_calls=self.settings.agent_max_tool_calls,
+                total_timeout_s=self.settings.agent_total_timeout_s,
+            )
+            self._custom_agents[key] = agent
+            return agent
+        return self.agent
 
     @staticmethod
     def _make_llm(settings: Settings):
