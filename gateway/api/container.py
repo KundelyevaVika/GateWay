@@ -10,6 +10,7 @@ from gateway.agent.grounding import Grounder
 from gateway.agent.tools import FindPlacesTool, GetFlightTool, GetInfoTool, GetRouteTool, SearchFlightsTool
 from gateway.agent.openai_client import OpenAICompatibleClient
 from gateway.api.llm_health import AlwaysReady, LLMHealthCheck, OpenAIHealthCheck
+from gateway.api.help import HelpDesk
 from gateway.config import Settings
 from gateway.ingest.airports import get_profile
 from gateway.ingest.bts_board import BtsBoardClient
@@ -53,6 +54,12 @@ class Container:
             board=BtsBoardClient() if settings.use_bts_board and self.airport.has_bts_board else None,
             board_refresh_minutes=settings.bts_refresh_minutes,
         )
+
+        # passengers calling a staff member
+        floor_names = {f.id: f.name for f in self.maps.floors}
+        self.help = HelpDesk(settings.data_dir / "help_requests.json", self.now,
+                             place_name=lambda pid: (p.name if (p := self.places.get(pid)) else None),
+                             floor_name=floor_names.get)
 
         # assistant
         self.llm, self.llm_health = (llm, AlwaysReady()) if llm else self._make_llm(settings)

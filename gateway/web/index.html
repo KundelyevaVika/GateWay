@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=gh9">
+  <link rel="stylesheet" href="/static/style.css?v=gh10">
 </head>
 <body>
 <div class="desktop-shell">
@@ -454,7 +454,55 @@
   </div>
 </div>
 
+<!-- HELP: passenger calls an airport staff member -->
+<button type="button" class="help-fab" id="help-fab" title="Call airport staff" aria-haspopup="dialog">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4"/><line x1="5.3" y1="5.3" x2="9.2" y2="9.2"/><line x1="14.8" y1="14.8" x2="18.7" y2="18.7"/><line x1="18.7" y1="5.3" x2="14.8" y2="9.2"/><line x1="9.2" y1="14.8" x2="5.3" y2="18.7"/></svg>
+  <span>Help</span>
+  <i class="help-fab-dot hidden" id="help-fab-dot"></i>
+</button>
+
+<div class="help-overlay hidden" id="help-overlay" role="dialog" aria-modal="true" aria-labelledby="help-title">
+  <div class="help-sheet">
+    <div class="help-head">
+      <div>
+        <strong id="help-title">Call airport staff</strong>
+        <div class="help-sub" id="help-sub">What do you need help with?</div>
+      </div>
+      <button type="button" class="help-close" id="help-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <!-- step 1: form -->
+    <form id="help-form" class="help-body">
+      <div class="help-reasons" id="help-reasons"></div>
+      <div class="help-emergency hidden" id="help-emergency">
+        Life-threatening emergency? Call <a href="tel:112">112</a> now. Staff will also come to you.
+      </div>
+      <textarea id="help-note" rows="2" maxlength="500" placeholder="Anything staff should know (optional)"></textarea>
+      <div class="help-where">
+        <div><b>Where:</b> <span id="help-where-text">—</span></div>
+        <div><b>Flight:</b> <span id="help-flight-text">—</span></div>
+        <div class="help-hint">Wrong place? Set it with “I'm here” on the Terminal Map or in Settings.</div>
+      </div>
+      <button type="submit" class="help-send" id="help-send" disabled>Call staff</button>
+    </form>
+
+    <!-- step 2: status of the request -->
+    <div class="help-body hidden" id="help-status">
+      <div class="help-status-icon" id="help-status-icon">⏳</div>
+      <div class="help-status-title" id="help-status-title">Request sent</div>
+      <div class="help-status-text" id="help-status-text">Staff have been notified.</div>
+      <div class="help-status-meta" id="help-status-meta"></div>
+      <div class="help-status-actions">
+        <button type="button" class="help-secondary" id="help-cancel">Cancel request</button>
+        <button type="button" class="help-send" id="help-new">New request</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast-banner hidden" id="app-toast"></div>
-<script src="/static/app.js?v=gh9"></script>
+<script src="/static/app.js?v=gh10"></script>
 </body>
 </html>

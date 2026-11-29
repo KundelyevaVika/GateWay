@@ -2346,7 +2346,187 @@ class GatewayHubWebApp {
   }
 }
 
+/**
+ * Help button: the passenger picks a reason and calls a staff member.
+ * The request goes to /api/help; staff handle it on the /staff page. While a request is open,
+ * its status is polled so the passenger sees "staff on the way".
+ */
+class HelpWidget {
+  constructor(app) {
+    this.app = app;
+    this.reasons = [];
+    this.reason = null;
+    this.requestId = localStorage.getItem("gh_help_id") || null;
+    this.lastStatus = null;
+    this.timer = 0;
+
+    $("#help-fab").addEventListener("click", () => this.open());
+    $("#help-close").addEventListener("click", () => this.close());
+    $("#help-overlay").addEventListener("click", (e) => { if (e.target.id === "help-overlay") this.close(); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") this.close(); });
+    $("#help-reasons").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-reason]");
+      if (b) this.pick(b.dataset.reason);
+    });
+    $("#help-form").addEventListener("submit", (e) => { e.preventDefault(); this.send(); });
+    $("#help-cancel").addEventListener("click", () => this.cancel());
+    $("#help-new").addEventListener("click", () => this.forget(true));
+
+    this.loadReasons();
+    if (this.requestId) this.poll();
+  }
+
+  async loadReasons() {
+    try {
+      this.reasons = await this.app.apiGet("/api/help/reasons");
+    } catch (_) {
+      this.reasons = [];
+    }
+    $("#help-reasons").innerHTML = this.reasons.map((r) => `
+      <button type="button" class="help-reason ${r.urgent ? "urgent" : ""}" data-reason="${esc(r.id)}">${esc(r.title)}</button>
+    `).join("") || `<p class="muted-note">Help service is not available on this server.</p>`;
+  }
+
+  open() {
+    $("#help-overlay").classList.remove("hidden");
+    if (this.requestId) {
+      this.showStatus();
+    } else {
+      this.showForm();
+    }
+  }
+
+  close() {
+    $("#help-overlay").classList.add("hidden");
+  }
+
+  pick(id) {
+    this.reason = id;
+    $$("#help-reasons .help-reason").forEach((b) => b.classList.toggle("active", b.dataset.reason === id));
+    $("#help-emergency").classList.toggle("hidden", id !== "medical");
+    $("#help-send").disabled = false;
+  }
+
+  /** What we will send as the passenger's position and flight. */
+  context() {
+    const loc = this.app.userLocation || {};
+    const f = this.app.getCurrentFlight();
+    const ctx = { flight_id: f?.flightId || null, flight_code: f?.code ? `${f.code}${f.flightId ? ` (${f.flightId})` : ""}` : null };
+    let where = "not set";
+    if (loc.placeId) {
+      ctx.place_id = loc.placeId;
+      where = this.app.places.find((p) => p.id === loc.placeId)?.name || loc.placeId;
+    } else if (loc.floor && loc.x != null) {
+      Object.assign(ctx, { floor_id: loc.floor, x: loc.x, y: loc.y });
+      where = `point you marked on the map (${loc.floor})`;
+    }
+    return { ctx, where, flight: ctx.flight_code || "none selected" };
+  }
+
+  showForm() {
+    $("#help-form").classList.remove("hidden");
+    $("#help-status").classList.add("hidden");
+    $("#help-sub").textContent = "What do you need help with?";
+    const { where, flight } = this.context();
+    $("#help-where-text").textContent = where;
+    $("#help-flight-text").textContent = flight;
+  }
+
+  async send() {
+    if (!this.reason) return;
+    const btn = $("#help-send");
+    btn.disabled = true;
+    btn.textContent = "Sending…";
+    try {
+      const req = await this.app.apiPost("/api/help", { reason: this.reason, note: $("#help-note").value, ...this.context().ctx });
+      this.requestId = req.id;
+      localStorage.setItem("gh_help_id", req.id);
+      $("#help-note").value = "";
+      this.render(req);
+      this.showStatus();
+      this.schedule();
+    } catch (err) {
+      this.app.toast(`Could not call staff: ${err.message}`);
+      btn.disabled = false;
+    } finally {
+      btn.textContent = "Call staff";
+    }
+  }
+
+  showStatus() {
+    $("#help-form").classList.add("hidden");
+    $("#help-status").classList.remove("hidden");
+    $("#help-sub").textContent = this.requestId ? `Request #${this.requestId}` : "";
+  }
+
+  render(req) {
+    const view = {
+      new: ["⏳", "Request sent", "Staff have been notified. Please stay where you are."],
+      accepted: ["🧑‍✈️", "Staff on the way", req.staff ? `${req.staff} is coming to you.` : "A staff member is coming to you."],
+      done: ["✅", "Request closed", "Staff marked your request as done. Have a good flight!"],
+      cancelled: ["✖️", "Request cancelled", "You cancelled this request."],
+    }[req.status] || ["⏳", req.status, ""];
+    $("#help-status-icon").textContent = view[0];
+    $("#help-status-title").textContent = view[1];
+    $("#help-status-text").textContent = view[2];
+    $("#help-status-meta").textContent = `${req.reason_title} • ${req.location_text}`;
+    const open = req.status === "new" || req.status === "accepted";
+    $("#help-cancel").classList.toggle("hidden", !open);
+    $("#help-new").classList.toggle("hidden", open);
+    $("#help-fab-dot").classList.toggle("hidden", !open);
+    $("#help-fab").classList.toggle("active", open);
+    if (this.lastStatus && this.lastStatus !== req.status && req.status === "accepted") {
+      this.app.toast(view[2]);
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+    }
+    this.lastStatus = req.status;
+  }
+
+  async poll() {
+    if (!this.requestId) return;
+    try {
+      const req = await this.app.apiGet(`/api/help/${encodeURIComponent(this.requestId)}`);
+      this.render(req);
+      if (req.status === "new" || req.status === "accepted") this.schedule();
+    } catch (err) {
+      if (err.code === "not_found") this.forget(false);
+      else this.schedule();
+    }
+  }
+
+  schedule() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => this.poll(), 5000);
+  }
+
+  async cancel() {
+    if (!this.requestId) return;
+    try {
+      this.render(await this.app.apiPost(`/api/help/${encodeURIComponent(this.requestId)}/cancel`));
+    } catch (err) {
+      this.app.toast(err.message);
+      this.poll();
+    }
+  }
+
+  /** Drop the finished request; optionally go straight to a new one. */
+  forget(showForm) {
+    clearTimeout(this.timer);
+    this.requestId = null;
+    this.lastStatus = null;
+    localStorage.removeItem("gh_help_id");
+    $("#help-fab-dot").classList.add("hidden");
+    $("#help-fab").classList.remove("active");
+    this.reason = null;
+    $$("#help-reasons .help-reason").forEach((b) => b.classList.remove("active"));
+    $("#help-emergency").classList.add("hidden");
+    $("#help-send").disabled = true;
+    if (showForm) this.showForm();
+  }
+}
+
 window.addEventListener("DOMContentLoaded", () => {
   const app = new GatewayHubWebApp();
   app.init();
+  new HelpWidget(app);
 });

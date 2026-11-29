@@ -15,3 +15,6 @@ data/flights.json
 # IDE
 .idea/
 .vscode/
+
+# Passenger help requests (runtime data)
+data/help_requests.json
