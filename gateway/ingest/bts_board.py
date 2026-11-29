@@ -2,11 +2,14 @@
 of gates and statuses when GATEWAY_BTS_BOARD=1.
 
 The page is the airport's public "vertical boarding display":
-    FLIGHT | TO (with "GATE nn") | SCH (time + status) | EST
+    FLIGHT (with the airline as the logo's alt text) | TO (with "GATE nn") | SCH (time + status) | EST
 No terms of use explicitly allowing or forbidding reuse were found (checked 2026-11-28), so:
 * it is OFF by default and meant for the hackathon demo only;
 * the server asks at most once every few minutes;
-* if the page cannot be read, the app falls back to the recorded OpenSky sample.
+* a failed request is retried once with browser-like headers (the site is behind Cloudflare);
+* if the page still cannot be read, the client replays the last good snapshot, so the board
+  keeps its real gates for a few more minutes; without any snapshot the app falls back
+  to the recorded OpenSky sample.
 """
 from __future__ import annotations
 
@@ -40,21 +43,29 @@ class BoardRow:
 
 
 class _TableCells(HTMLParser):
-    """Collects the text of every table row as a list of cell strings."""
+    """Collects the text of every table row as a list of cell strings, plus the alt text
+    of images inside each row (the airline name on the real board is the logo's alt)."""
 
     def __init__(self):
         super().__init__()
         self.rows: list[list[str]] = []
+        self.alts: list[list[str]] = []          # one list of alt texts per collected row
         self._row: list[str] | None = None
         self._cell: list[str] | None = None
+        self._alts: list[str] | None = None
 
     def handle_starttag(self, tag, attrs):
         if tag == "tr":
             self._row = []
+            self._alts = []
         elif tag in ("td", "th") and self._row is not None:
             self._cell = []
         elif tag == "br" and self._cell is not None:
             self._cell.append(" ")
+        elif tag == "img" and self._alts is not None:
+            alt = dict(attrs).get("alt", "").strip()
+            if alt:
+                self._alts.append(alt)
 
     def handle_endtag(self, tag):
         if tag in ("td", "th") and self._row is not None and self._cell is not None:
@@ -63,7 +74,8 @@ class _TableCells(HTMLParser):
         elif tag == "tr" and self._row is not None:
             if self._row:
                 self.rows.append(self._row)
-            self._row = None
+                self.alts.append(self._alts or [])
+            self._row, self._alts = None, None
 
     def handle_data(self, data):
         if self._cell is not None:
@@ -76,7 +88,7 @@ class BoardParser:
         collector = _TableCells()
         collector.feed(html)
         rows = []
-        for cells in collector.rows:
+        for i, cells in enumerate(collector.rows):
             if len(cells) < 3:
                 continue
             flight = FLIGHT_RE.match(cells[0])
@@ -88,7 +100,10 @@ class BoardParser:
             status = cells[2][scheduled.end():].strip()
             expected = TIME_RE.search(cells[3]) if len(cells) > 3 else None
             rows.append(BoardRow(
-                flight_id=flight.group(1) + flight.group(2), airline=flight.group(3).strip(),
+                flight_id=flight.group(1) + flight.group(2),
+                # The airline name is not in the cell text on the live page — it is the alt
+                # of the logo image; the text (when present, e.g. in tests/older layouts) wins.
+                airline=flight.group(3).strip() or " ".join(collector.alts[i]).strip(),
                 destination=destination, gate=int(gate.group(1)) if gate else None,
                 scheduled=scheduled.group(0).zfill(5), expected=expected.group(0).zfill(5) if expected else None,
                 raw_status=status,
