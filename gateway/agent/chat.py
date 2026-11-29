@@ -23,6 +23,7 @@ from typing import Any, Callable
 
 from gateway.agent.avia_rules import FlightReminders, detect_language, load_rules
 from gateway.agent.grounding import Grounder
+from gateway.agent.guard import TopicGuard, Verdict
 from gateway.agent.helpdesk import TicketDesk, categories
 from gateway.agent.llm import AgentError, LLMClient
 from gateway.agent.prompts import SYSTEM_PROMPT
@@ -180,13 +181,16 @@ class ChatAgent:
     def __init__(self, llm: LLMClient, tools: ToolRegistry, sources: SourceCatalog,
                  clock: Callable[[], datetime], max_tool_calls: int = 4, total_timeout_s: float = 240.0,
                  grounder: Grounder | None = None, memory: ConversationMemory | None = None,
-                 announcements: AnnouncementLedger | None = None):
+                 announcements: AnnouncementLedger | None = None,
+                 guard: TopicGuard | None = None):
         self.llm, self.tools, self.sources, self.clock = llm, tools, sources, clock
         self.has_rule_book = _attach_rule_book(tools, clock)
         self.help_desk = _attach_help_desk(tools, clock)
         self.has_help_desk = self.help_desk is not None
         self.announcements = announcements if announcements is not None else AnnouncementLedger()
         self.grounder = grounder
+        # Off-topic messages are refused locally, before the model is asked, so they cost nothing.
+        self.guard = guard if guard is not None else TopicGuard()
         self.memory = memory if memory is not None else ConversationMemory()
         self.max_tool_calls, self.total_timeout_s = max_tool_calls, total_timeout_s
         self.system = SYSTEM_PROMPT + "\nTools:\n" + json.dumps(tools.schemas(), ensure_ascii=False)
@@ -210,6 +214,18 @@ class ChatAgent:
             self.help_desk.sweep()
             escalated = self.help_desk.unannounced_escalations(key)
             self.help_desk.touch(key)          # this message proves the passenger is still there
+        verdict = self.guard.check(message, passenger, turns)
+        if not verdict.allowed:
+            # Refused here, not by the model: an off-topic message must not spend a token.
+            # A pending escalation still outranks the refusal: a passenger in trouble must be
+            # told that help is on the way even while asking something unrelated.
+            help_block = self._help_block([], escalated, key) if escalated else None
+            envelope = self._refused(verdict, help_block)
+            if help_block and self.help_desk is not None:
+                self.help_desk.mark_announced(escalated)
+            if not explicit:
+                self.memory.remember(key, message, envelope["reply_text"])
+            return envelope
         try:
             envelope = await asyncio.wait_for(self._run(message, passenger, turns, key, escalated),
                                               self.total_timeout_s)
@@ -224,6 +240,32 @@ class ChatAgent:
             # Only the agent's own memory is updated, so a client cannot rewrite the history.
             self.memory.remember(key, message, envelope["reply_text"])
         return envelope
+
+    def _refused(self, verdict: Verdict,
+                 help_block: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Envelope for a message the guard refused: no tools, no sources, no model.
+
+        The shape matches `_envelope` exactly, so the team's routes and the UI need no change;
+        the extra `off_topic` field is additive, like `reminders` and `help`, and the refusal is
+        already inside `reply_text` because the chat renders that and nothing else.
+        """
+        return {
+            "reply_text": self._with_help(verdict.reply, help_block),
+            "sources": [],
+            "ui_flags": {"highlight_time_red": None, "walk_minutes": None},
+            "actions": [],
+            "routes": [],
+            "flight": None,
+            "flights": [],
+            "tools_used": [],
+            "errors": [],
+            "demo_data": False,
+            "limit_reached": False,
+            "model": self.llm.name,
+            "reminders": None,
+            "help": help_block,
+            "off_topic": verdict.as_dict(),
+        }
 
     async def _prefetch(self, message: str, passenger: PassengerContext,
                         history: list[dict[str, str]] | None = None):
@@ -393,6 +435,8 @@ class ChatAgent:
             "reminders": self._reminder_block(reminders),
             # Additive: an emergency ticket opened (or escalated) for this passenger.
             "help": help_block,
+            # Additive: the guard's verdict, so the UI can style a refused message differently.
+            "off_topic": None,
         }
 
     @staticmethod

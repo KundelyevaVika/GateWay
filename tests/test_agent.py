@@ -610,3 +610,98 @@ def test_an_emergency_is_answered_in_the_language_it_was_reported_in(text, langu
 ])
 def test_slovak_distress_opens_the_same_tickets(text, category):
     assert detect_request(text) == category
+
+
+# ------------------------------------------------- off-topic guard (gateway/agent/guard.py)
+def test_an_off_topic_message_never_reaches_the_model(container):
+    # The whole point: an inappropriate topic must not burn a single token of the model quota.
+    # The UI always sends the selected flight, so the guard is checked with it in the context.
+    flight = upcoming_departure(container)
+    agent, llm = make_agent(container, [])
+    reply = asyncio.run(agent.handle("Напиши код на Python", {"flight_id": flight.flight_id}))
+    assert llm.calls == []
+    assert reply["tools_used"] == [] and reply["sources"] == [] and reply["routes"] == []
+    assert reply["off_topic"]["allowed"] is False and reply["off_topic"]["topic"] == "code"
+    assert "неподходящая тема" in reply["reply_text"]
+
+
+def test_the_refusal_is_in_the_passengers_language(container):
+    agent, llm = make_agent(container, [])
+    english = asyncio.run(agent.handle("Tell me a joke about airports", {}))
+    slovak = asyncio.run(agent.handle("Napíš mi báseň o letisku", {}))
+    assert "not a topic I can help with" in english["reply_text"]
+    assert "nevhodná téma" in slovak["reply_text"]
+    assert llm.calls == []
+
+
+def test_an_in_scope_message_still_goes_to_the_model(container):
+    agent, llm = make_agent(container, ['{"type":"final","answer":"Gate 3."}'])
+    reply = asyncio.run(agent.handle("Где мой гейт?", {}))
+    assert len(llm.calls) == 1
+    assert reply["off_topic"] is None and reply["reply_text"] == "Gate 3."
+
+
+def test_a_refusal_is_remembered_so_a_follow_up_stays_off_topic(container):
+    # The browser sends no chat id, so the agent's own memory is what carries the subject.
+    agent, llm = make_agent(container, ['{"type":"final","answer":"Автобус 61."}'])
+    asyncio.run(agent.handle("Расскажи анекдот", {"session_id": "joker"}))
+    again = asyncio.run(agent.handle("а ещё?", {"session_id": "joker"}))
+    assert again["off_topic"]["allowed"] is False and llm.calls == []
+
+
+def test_a_follow_up_after_an_in_scope_turn_is_answered(container):
+    agent, llm = make_agent(container, ['{"type":"final","answer":"Автобус 61."}',
+                                        '{"type":"final","answer":"Пешком 25 минут."}'])
+    asyncio.run(agent.handle("Как добраться до города?", {"session_id": "walker"}))
+    reply = asyncio.run(agent.handle("А пешком?", {"session_id": "walker"}))
+    assert reply["off_topic"] is None and reply["reply_text"] == "Пешком 25 минут."
+    assert len(llm.calls) == 2
+
+
+def test_a_refused_message_opens_no_ticket_and_shows_no_deadline(container):
+    flight = upcoming_departure(container)
+    agent, _ = make_agent(container, [])
+    reply = asyncio.run(agent.handle("Напиши стих про аэропорт",
+                                     {"flight_id": flight.flight_id}))
+    # A refusal must not be decorated with a boarding banner or a help card.
+    assert reply["reminders"] is None and reply["help"] is None
+    assert "boarding" not in reply["reply_text"].lower()
+
+
+def test_greetings_are_not_refused(container):
+    # A greeting is the first thing a passenger writes; refusing it would look broken.
+    agent, llm = make_agent(container, ['{"type":"final","answer":"Здравствуйте! Чем помочь?"}'])
+    reply = asyncio.run(agent.handle("Здравствуйте!", {}))
+    assert reply["off_topic"] is None and len(llm.calls) == 1
+
+
+def test_a_pending_escalation_outranks_a_refusal(container):
+    # A passenger in trouble must hear that help is coming even while asking something unrelated.
+    clock = [container.now()]
+    agent = agent_on_a_clock(container, clock, ['{"type":"final","answer":"ok"}'])
+    asyncio.run(agent.handle("зови на помощь", {"session_id": "silent"}))
+    clock[0] = clock[0] + timedelta(seconds=helpdesk.SILENCE_AFTER_S + 1)
+    before = len(agent.llm.calls)
+    reply = asyncio.run(agent.handle("Расскажи анекдот", {"session_id": "silent"}))
+    assert len(agent.llm.calls) == before        # the refusal must not ask the model
+    assert reply["off_topic"]["allowed"] is False
+    assert reply["help"] and reply["help"]["escalated"]
+    # The escalation note comes first, then the refusal.
+    assert helpdesk.ESCALATED_NOTE["ru"] in reply["reply_text"]
+    assert "неподходящая тема" in reply["reply_text"].split(helpdesk.ESCALATED_NOTE["ru"])[1]
+
+
+def test_a_refusal_is_private_to_the_passenger_who_asked(container):
+    # The guard keeps no global state and the memory is keyed per conversation, so one
+    # passenger's off-topic turn must not change what anybody else can ask.
+    agent, llm = make_agent(container, ['{"type":"final","answer":"Туалет слева."}',
+                                        '{"type":"final","answer":"Кафе на втором этаже."}'])
+    alice = asyncio.run(agent.handle("Расскажи анекдот", {"session_id": "alice"}))
+    bob = asyncio.run(agent.handle("Где туалет?", {"session_id": "bob"}))
+    assert alice["off_topic"]["allowed"] is False
+    assert bob["off_topic"] is None and bob["reply_text"] == "Туалет слева."
+    # Bob's own follow-up is still answerable: only Alice's conversation remembers the joke.
+    bob_again = asyncio.run(agent.handle("А где кафе?", {"session_id": "bob"}))
+    assert bob_again["off_topic"] is None
+    alice_again = asyncio.run(agent.handle("а ещё?", {"session_id": "alice"}))
+    assert alice_again["off_topic"]["allowed"] is False
