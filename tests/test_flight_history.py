@@ -92,3 +92,20 @@ def test_every_server_start_downloads_flights_again(settings):
     with TestClient(app) as c:
         assert c.get("/api/health").status_code == 200
     assert "marker" not in repo.load_document() and repo.load_document()["flights"]
+
+
+def test_rejected_opensky_credentials_fall_back_to_the_sample(container, tmp_path, monkeypatch):
+    """A 401 from OpenSky must not leave the server without fresh flights."""
+    from gateway.ingest.opensky import OpenSkyClient
+
+    def broken(self, airport, begin, end):
+        raise RuntimeError("401 Client Error: Unauthorized for url: https://auth.opensky-network.org/...")
+
+    creds = tmp_path / "credentials.json"
+    creds.write_text("{}", encoding="utf-8")
+    updater = container.flight_updater
+    updater.client = OpenSkyClient(creds)
+    monkeypatch.setattr(OpenSkyClient, "_fetch", broken)
+    result = updater.update("auto")
+    assert result["source"] == "sample" and result["flights"] > 0
+    assert any("rejected the credentials" in w for w in result["warnings"])
