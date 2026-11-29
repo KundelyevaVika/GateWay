@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from gateway.agent import LLMClient
 from gateway.api.container import Container
+from gateway.api.help import router as help_router
 from gateway.api.routes import router
 from gateway.ingest.opensky import OpenSkyError
 from gateway.config import Settings
@@ -63,10 +64,16 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     app.state.container = container
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
     app.include_router(router)
+    app.include_router(help_router)
     app.mount("/static", StaticFiles(directory=settings.web_dir), name="static")
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
         return FileResponse(settings.web_dir / "index.html")
+
+    @app.get("/staff", include_in_schema=False)
+    def staff() -> FileResponse:
+        """Screen for airport staff: open help requests from passengers."""
+        return FileResponse(settings.web_dir / "staff.html")
 
     return app
