@@ -162,3 +162,206 @@ def test_conversation_key_falls_back_to_one_shared_chat():
     assert conversation_key({"session_id": " s1 "}) == "s1"
     assert conversation_key({"chat_id": 7}) == "7"
     assert conversation_key({}) == conversation_key(None)
+
+
+# ------------------------------------------------- airline deadlines (gateway/agent/avia_rules.py)
+from datetime import datetime, timedelta                      # noqa: E402
+from zoneinfo import ZoneInfo                                 # noqa: E402
+
+from gateway.agent.avia_rules import FlightReminders, RuleContext, load_rules, route_context  # noqa: E402
+
+BTS_TZ = ZoneInfo("Europe/Bratislava")
+
+
+def rules():
+    book = load_rules()
+    assert book is not None, "data/avia_rules.json must be installed"
+    return book
+
+
+def departure(container, flight_id):
+    return container.flights.get(flight_id)
+
+
+def plan_at(container, flight_id, when, language="ru"):
+    flight = departure(container, flight_id)
+    return FlightReminders(rules(), container.places).plan(flight, when, language)
+
+
+def test_rule_book_loads_and_is_not_stale():
+    book = rules()
+    assert len(book) >= 30
+    assert book.is_stale(datetime.now(BTS_TZ).date()) is False
+    assert book.airline("Ryanair") is not None and book.airline("Ryanair UK") is not None
+    assert book.airline("European Air Transport (DHL)") is None
+
+
+def test_airline_name_resolution_uses_aliases_and_ids():
+    book = rules()
+    for name in ("Wizz Air", "Wizz Air Malta", "Ryanair UK", "Smartwings Slovakia", "Pegasus Airlines"):
+        assert book.airline(name) is not None, name
+    assert book.airline("wizz-air").id == book.airline("Wizz Air").id
+
+
+def test_specific_airport_rule_beats_the_general_default(container):
+    """Aegean publishes a Bratislava-specific check-in offset, unlike its general default."""
+    book = rules()
+    ctx = route_context(departure(container, "RYR6524"))
+    deadline = book.deadline(book.airline("Aegean"), "airport_checkin_closes", ctx,
+                             datetime.now(BTS_TZ).date())
+    assert deadline.state == "exact" and deadline.minutes == 40
+    assert deadline.rule.id == "aegean-002"          # the BTS rule, not aegean-016 (default)
+    # The same carrier at an airport it has no rule for must not borrow the BTS 40 minutes.
+    athens = book.deadline(book.airline("Aegean"), "airport_checkin_closes",
+                           RuleContext(departure_airport="LZIB"), datetime.now(BTS_TZ).date())
+    assert athens.minutes != 40 or athens.state != "exact"
+
+
+def test_deadlines_count_from_scheduled_not_delayed_time(container):
+    """RYR5889 is delayed; airline deadlines must still come from the schedule."""
+    flight = departure(container, "RYR5889")
+    assert flight.delay_minutes and flight.expected > flight.scheduled
+    plan = plan_at(container, "RYR5889", flight.scheduled - timedelta(minutes=200))
+    checkin = next(d for d in plan["deadlines"] if d["event"] == "airport_checkin_closes")
+    assert checkin["at"] == (flight.scheduled - timedelta(minutes=60)).strftime("%H:%M")
+    assert plan["time_reference"] == "scheduled_departure_local_time"
+    assert any("планового времени" in note for note in plan["notes"])
+
+
+def test_wizz_online_checkin_stays_unknown_because_the_scope_is_unresolved(container):
+    """wizz-online needs 'online check-in is available for this flight', which we cannot confirm."""
+    plan = plan_at(container, "WZZ234", departure(container, "WZZ234").scheduled - timedelta(minutes=300))
+    events = {d["event"] for d in plan["deadlines"]}
+    assert "online_checkin_closes" not in events
+    unresolved = {u["event"]: u["state"] for u in plan["unresolved"]}
+    assert unresolved["online_checkin_closes"] == "unknown"
+
+
+def test_smartwings_counter_rule_is_gated_by_flight_duration(container):
+    """Its 40-minute counter rule only applies to flights under 360 minutes: unknown here."""
+    flight = departure(container, "WZZ234")
+    ctx = RuleContext(departure_airport="BTS", domestic=True, schengen=True)
+    deadline = rules().deadline(rules().airline("Smartwings"), "airport_checkin_closes", ctx,
+                                datetime.now(BTS_TZ).date())
+    assert deadline.state in ("unknown", "approximate")
+    assert flight is not None
+
+
+def test_automation_eligible_false_never_becomes_a_timed_reminder(container):
+    """Ryanair recommends airport arrival 120 min before, but forbids automating it."""
+    plan = plan_at(container, "RYR6524", departure(container, "RYR6524").scheduled - timedelta(minutes=200))
+    assert "airport_arrival_recommended" not in {d["event"] for d in plan["deadlines"]}
+    states = {u["event"]: u["state"] for u in plan["unresolved"]}
+    assert states["airport_arrival_recommended"] == "unknown"
+
+
+def test_stale_rule_book_disables_the_countdown():
+    book = rules()
+    far_future = datetime(2099, 1, 1, tzinfo=BTS_TZ).date()
+    assert book.is_stale(far_future) is True
+    flight_stub = type("F", (), {"country": "Greece", "schengen": True, "type": "departure"})()
+    deadline = book.deadline(book.airline("Ryanair"), "airport_checkin_closes",
+                             route_context(flight_stub), far_future)
+    assert deadline.state == "unknown" and deadline.minutes is None
+
+
+def test_reminder_window_and_states(container):
+    """A 3-minute deadline is due and announced; a 100-minute one is only listed."""
+    now = departure(container, "RYR5889").scheduled - timedelta(minutes=63)
+    plan = FlightReminders(rules(), container.places).plan(departure(container, "RYR5889"), now)
+    notified = {item["event"] for item in FlightReminders.notifications(plan)}
+    assert "airport_checkin_closes" in notified and "bag_drop_closes" in notified
+    assert "gate_closes" not in notified
+    assert all(item["minutes_left"] <= 20 for item in FlightReminders.notifications(plan))
+    banner = FlightReminders.banner(plan)
+    assert banner and "Регистрация на стойке" in banner
+    assert FlightReminders.summary_lines(plan)[0].count("—") == 1
+
+
+def test_banner_is_empty_when_nothing_is_close(container):
+    now = departure(container, "RYR37LC").scheduled - timedelta(minutes=300)
+    plan = plan_at(container, "RYR37LC", now)
+    assert FlightReminders.banner(plan) == ""
+    assert FlightReminders.notifications(plan) == []
+
+
+def test_messages_exist_in_all_three_languages(container):
+    when = departure(container, "RYR6524").scheduled - timedelta(minutes=125)
+    for language in ("ru", "en", "sk"):
+        plan = plan_at(container, "RYR6524", when, language)
+        text = FlightReminders.banner(plan)
+        assert text and "16:11" in text, language
+    assert "closes" in FlightReminders.banner(plan_at(container, "RYR6524", when, "en")).lower()
+
+
+def test_arrivals_are_not_applicable(container):
+    arrival = next(f for f in container.flights.search(type="arrival"))
+    plan = FlightReminders(rules(), container.places).plan(arrival, datetime.now(BTS_TZ))
+    assert plan["deadlines"] == [] and plan["reminders"] == []
+    assert plan["unresolved"][0]["state"] == "not_applicable"
+
+
+def test_unknown_airline_reports_not_published_everywhere(container):
+    plan = plan_at(container, "BCS13J", departure(container, "BCS13J").scheduled - timedelta(minutes=300))
+    assert plan["airline_in_rule_book"] is False
+    # No published offsets at all; only the estimated boarding opening from the board remains.
+    assert [d["event"] for d in plan["deadlines"]] in ([], ["boarding_opens"])
+    assert all(d["basis"] == "boarding_window" for d in plan["deadlines"])
+    assert {u["state"] for u in plan["unresolved"]} == {"not_published"}
+
+
+def test_event_filter_narrows_the_plan(container):
+    flight = departure(container, "RYR6524")
+    plan = FlightReminders(rules(), container.places).plan(
+        flight, flight.scheduled - timedelta(minutes=200), event="boarding")
+    assert {d["event"] for d in plan["deadlines"]} <= {"gate_arrival_deadline", "boarding_closes",
+                                                       "gate_closes", "boarding_opens"}
+
+
+def test_tool_reports_errors_instead_of_raising(container):
+    from gateway.agent.tools import GetFlightRulesTool, PassengerContext as Ctx
+    tool = GetFlightRulesTool(container.flights, container.places, container.now)
+    assert tool.run(tool.Args(flight_id="NOPE123"), Ctx()).get("error", {}).get("code") == "flight_not_found"
+    bare = GetFlightRulesTool(container.flights, container.places, container.now)
+    bare.reminders = None
+    assert bare.run(bare.Args(), Ctx()).get("error", {}).get("code") == "rules_unavailable"
+
+
+def test_agent_registers_the_rule_tool_by_itself(container):
+    """container.py is not edited: the agent attaches the tool next to get_flight."""
+    agent, llm = make_agent(container, ['{"type":"final","answer":"ok"}'])
+    assert agent.has_rule_book is True and "get_flight_rules" in container.tools
+    assert any(s["name"] == "get_flight_rules" for s in container.tools.schemas())
+    assert "get_flight_rules" in agent.system
+
+
+def test_cancelled_flight_has_no_deadlines_left(container):
+    """Telling a passenger to hurry to the gate of a cancelled flight would be harmful."""
+    flight = departure(container, "RYR631G")
+    assert flight.status == "cancelled"
+    plan = FlightReminders(rules(), container.places).plan(flight, datetime.now(BTS_TZ))
+    assert plan["deadlines"] == [] and plan["reminders"] == []
+    assert plan["unresolved"][0]["state"] == "not_applicable"
+    assert any("отменён" in note for note in plan["notes"])
+
+
+def test_missing_rule_book_disables_the_feature_quietly(container, monkeypatch):
+    """Without data/avia_rules.json the chat must still answer, just without deadlines."""
+    import gateway.agent.avia_rules as rules_module
+    from gateway.agent.chat import _attach_rule_book
+    from gateway.agent.tools import ToolRegistry
+
+    monkeypatch.setattr(rules_module, "RULES_FILE", container.settings.data_dir / "absent.json")
+    rules_module.load_rules.cache_clear()
+    try:
+        assert rules_module.load_rules() is None
+        tools = ToolRegistry([container.tools.get("get_flight"), container.tools.get("find_places")])
+        assert _attach_rule_book(tools, container.now) is False
+        assert "get_flight_rules" not in tools
+        agent = ChatAgent(ScriptedLLM(['{"type":"final","answer":"ok"}']), tools,
+                          container.sources, container.now)
+        reply = asyncio.run(agent.handle("Когда закрывается регистрация?",
+                                         {"flight_id": "RYR6524"}))
+        assert reply["reply_text"] == "ok" and reply["reminders"] is None
+    finally:
+        rules_module.load_rules.cache_clear()

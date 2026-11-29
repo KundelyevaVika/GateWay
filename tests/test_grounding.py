@@ -111,3 +111,143 @@ def test_follow_up_inherits_the_topic_from_history(container):
 def test_follow_up_without_history_finds_no_topic(container):
     _, calls, _ = ask(container, "Сколько стоит?")
     assert "transport_city" not in topics(calls)
+
+
+# ------------------------------------------------- airline deadlines (data/avia_rules.json)
+def test_checkin_question_prefetches_airline_deadlines(container):
+    """Check-in / bag drop cut-offs live in the airline rule book, not on the flight card."""
+    _, calls, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "RYR6524"})
+    assert ("get_flight_rules", json.dumps({"flight_id": "RYR6524", "language": "ru"})) in calls
+
+
+def test_deadline_question_in_english_and_slovak_reaches_the_rule_book(container):
+    for question in ("What time does check-in close?", "Kedy sa zatvára odbavenie?"):
+        _, calls, _ = ask(container, question, {"flight_id": "RYR6524"})
+        assert any(t == "get_flight_rules" for t, _ in calls), question
+
+
+def test_deadline_words_without_a_flight_pull_in_no_rules(container):
+    """A generic "when does check-in close" is an airport question, not a specific flight."""
+    _, calls, _ = ask(container, "Во сколько закрывается регистрация?", {})
+    assert not any(t == "get_flight_rules" for t, _ in calls)
+
+
+def test_envelope_carries_the_reminder_block_with_places_to_go(container):
+    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "RYR5889"})
+    block = reply["reminders"]
+    assert block["flight_id"] == "RYR5889" and block["airline_in_rule_book"] is True
+    by_event = {d["event"]: d for d in block["deadlines"]}
+    # Ryanair: check-in and bag drop 60 min before departure, gate 30 min.
+    assert by_event["airport_checkin_closes"]["minutes_left"] == 3
+    assert by_event["bag_drop_closes"]["minutes_left"] == 3
+    assert by_event["gate_arrival_deadline"]["state"] == "upcoming"
+    # Each deadline says where to go: counters on floor 1, the flight's own gate.
+    assert by_event["airport_checkin_closes"]["floor_id"] == "f1"
+    assert by_event["gate_closes"]["place_id"] == reply["flight"]["gate_place_id"]
+
+
+def test_close_deadline_is_stated_in_the_reply_even_when_the_model_is_terse(container):
+    """The UI renders reply_text only, so a due deadline must land there."""
+    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "RYR5889"})
+    assert "Регистрация на стойке закрывается в 16:03" in reply["reply_text"]
+
+
+def test_nothing_due_keeps_the_chat_silent(container):
+    """Wizz's online check-in is scope-unknown and its counters closed, so no announcement."""
+    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "WZZ234"})
+    assert reply["reminders"]["announcement"] == ""
+    assert reply["reply_text"] == "ok"
+
+
+def test_arrival_has_no_departure_deadlines(container):
+    arrival = next(f for f in container.flights.search(type="arrival"))
+    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": arrival.flight_id})
+    assert reply["reminders"]["deadlines"] == []
+    assert reply["reminders"]["not_announced"][0]["state"] == "not_applicable"
+
+
+def test_airline_missing_from_the_rule_book_says_not_published(container):
+    """Freight and private operators are not in the book: honest 'not_published', no invention."""
+    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "BCS13J"})
+    block = reply["reminders"]
+    assert block["airline_in_rule_book"] is False
+    assert {n["state"] for n in block["not_announced"]} == {"not_published"}
+    assert block["announcement"] == ""
+
+
+def test_rule_sources_are_resolved_not_bare_ids(container):
+    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "RYR5889"})
+    airline_sources = [s for s in reply["sources"] if s["id"].startswith("ryanair")]
+    assert airline_sources and all(s["url"] for s in airline_sources)
+
+
+def test_reminder_text_follows_the_passengers_language(container):
+    """A passenger asking in English must not get a Russian deadline."""
+    english, _, _ = ask(container, "What time does check-in close?", {"flight_id": "RYR5889"})
+    assert "Airport check-in closes at 16:03" in english["reply_text"]
+    assert "Регистрация" not in english["reply_text"]
+
+    slovak, _, _ = ask(container, "Kedy sa zatvára odbavenie?", {"flight_id": "RYR5889"})
+    assert "Odbavenie na pulte sa zatvára" in slovak["reply_text"]
+
+
+def test_a_deadline_the_model_already_stated_is_not_repeated(container):
+    """The banner exists only for what the reply forgot; a stated time is not said twice."""
+    from gateway.agent import ChatAgent
+    from gateway.agent.grounding import Grounder
+    llm = ScriptedLLM(['{"type":"final","answer":"Регистрация закрывается в 16:03."}'])
+    agent = ChatAgent(llm, container.tools, container.sources, container.now,
+                      grounder=Grounder(container.tools, container.info))
+    reply = asyncio.run(agent.handle("Когда закрывается регистрация?", {"flight_id": "RYR5889"}))
+    assert reply["reply_text"] == "Регистрация закрывается в 16:03."
+    assert reply["reminders"]["announcement"]  # still available for the card, just not repeated
+
+
+def test_rules_are_fetched_once_per_turn(container):
+    """The grounder and the reminder step must not both call get_flight_rules."""
+    from gateway.agent import ChatAgent
+    from gateway.agent.grounding import Grounder
+    llm = ScriptedLLM(['{"type":"final","answer":"ok"}'])
+    calls = []
+    agent = ChatAgent(llm, container.tools, container.sources, container.now,
+                      grounder=Grounder(container.tools, container.info))
+    original = container.tools.execute
+
+    async def spy(name, arguments, context, timeout=30.0):
+        calls.append((name, arguments))
+        return await original(name, arguments, context, timeout)
+
+    container.tools.execute = spy
+    try:
+        asyncio.run(agent.handle("Когда закрывается регистрация?", {"flight_id": "RYR5889"}))
+    finally:
+        container.tools.execute = original
+    assert sum(1 for name, _ in calls if name == "get_flight_rules") == 1
+
+
+def test_a_deadline_is_announced_once_per_conversation(container):
+    """Repeating the same reminder in every answer would bury the actual reply."""
+    from gateway.agent import ChatAgent
+    from gateway.agent.grounding import Grounder
+    llm = ScriptedLLM(['{"type":"final","answer":"ok"}', '{"type":"final","answer":"ok"}'])
+    agent = ChatAgent(llm, container.tools, container.sources, container.now,
+                      grounder=Grounder(container.tools, container.info))
+    first = asyncio.run(agent.handle("Когда закрывается регистрация?", {"flight_id": "RYR5889"}))
+    second = asyncio.run(agent.handle("А где туалет?", {"flight_id": "RYR5889"}))
+    assert "Регистрация на стойке закрывается в 16:03" in first["reply_text"]
+    assert second["reply_text"] == "ok"
+    # The facts stay in the envelope for the card; only the repeated announcement stops.
+    assert second["reminders"]["deadlines"]
+
+
+def test_a_new_deadline_is_announced_even_after_an_earlier_one(container):
+    """RYR6524 at 16:00 has online check-in due; the gate deadline comes later."""
+    from gateway.agent import ChatAgent
+    from gateway.agent.grounding import Grounder
+    llm = ScriptedLLM(['{"type":"final","answer":"ok"}'])
+    agent = ChatAgent(llm, container.tools, container.sources, container.now,
+                      grounder=Grounder(container.tools, container.info))
+    reply = asyncio.run(agent.handle("Когда закрывается регистрация?", {"flight_id": "RYR6524"}))
+    assert "Онлайн-регистрация закрывается в 16:11" in reply["reply_text"]
+    keys = agent.announcements.key_of(reply["reminders"])
+    assert keys == ["RYR6524|online_checkin_closes|16:11"]
