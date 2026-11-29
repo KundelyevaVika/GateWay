@@ -365,3 +365,248 @@ def test_missing_rule_book_disables_the_feature_quietly(container, monkeypatch):
         assert reply["reply_text"] == "ok" and reply["reminders"] is None
     finally:
         rules_module.load_rules.cache_clear()
+
+
+# --------------------------------------- emergency help tickets (gateway/agent/helpdesk.py)
+import gateway.agent.helpdesk as helpdesk                       # noqa: E402
+from gateway.agent.grounding import Grounder                      # noqa: E402
+from gateway.agent.helpdesk import (                             # noqa: E402
+    CATEGORIES, SEND, TicketDesk, categories, detect_request, lost_baggage)
+from gateway.agent.tools import CallHelpTool                      # noqa: E402
+
+
+def desk(**kwargs) -> TicketDesk:
+    """A desk with a controllable clock; nothing is transmitted because SEND is a stub."""
+    tick = [0.0]
+    sent = []
+    clock = lambda: datetime.now(BTS_TZ) + timedelta(seconds=tick[0])   # noqa: E731
+    made = TicketDesk(clock, send=lambda t, escalated=False: sent.append((t.id, escalated)), **kwargs)
+    made.tick, made.sent = tick, sent
+    return made
+
+
+def test_button_set_is_the_five_asked_for_and_has_no_rank():
+    assert [c["id"] for c in categories()] == ["wheelchair", "medical", "lost", "child", "other"]
+    assert all({"id", "title", "hint"} == set(c) for c in categories())
+    # Every category is equally important: no "urgent" flag may leak into the button data.
+    assert not any("urgent" in c for c in categories())
+
+
+@pytest.mark.parametrize("text,category", [
+    ("Я потерялся, позови на помощь", "lost"),
+    ("зови на помощь", "other"),
+    ("сос", "other"),
+    ("Помогите!", "other"),
+    ("Позовите сотрудника", "other"),
+    ("Потерялся ребёнок", "child"),
+    ("Я потерял ребёнка, девочка 4 года", "child"),
+    ("ребёнок один", "child"),
+    ("Мне плохо", "medical"),
+    ("I feel unwell", "medical"),
+    ("Zle mi je", "medical"),
+    ("Нужна коляска", "wheelchair"),
+    ("I need a wheelchair", "wheelchair"),
+])
+def test_detect_request_opens_a_ticket(text, category):
+    assert detect_request(text) == category
+
+
+@pytest.mark.parametrize("text", [
+    "сосед шумит",                      # "сос" inside a word is not a distress call
+    "Где туалет?",
+    "Помогите найти туалет",            # navigation, not distress
+    "Как вызвать помощь?",              # a question about the service
+    "how do I call for help",
+    "Ako zavolám pomoc?",
+    "Cestujem s dieťaťom",              # travelling with a child is not a problem
+    "я с ребёнком",
+    "Cestujem s kočíkom",               # a pram, not a wheelchair request
+    "My flight is cancelled and I travel with a stroller",
+    "Сколько стоит такси?",
+    "",
+])
+def test_detect_request_leaves_ordinary_questions_alone(text):
+    assert detect_request(text) is None
+
+
+def test_lost_baggage_goes_to_the_counter_not_to_an_emergency():
+    for text in ("Я потерял багаж", "I lost my luggage", "Stratil som batožinu"):
+        assert lost_baggage(text.lower()) and detect_request(text) is None
+
+
+def test_ticket_is_grouped_by_category_not_by_severity():
+    d = desk()
+    child = d.create("child", conversation="c")
+    child.created_at = "2026-11-29T16:05:00+01:00"
+    other = d.create("other", conversation="c")
+    other.created_at = "2026-11-29T16:00:00+01:00"
+    medical = d.create("medical", conversation="c")
+    medical.created_at = "2026-11-29T16:10:00+01:00"
+    # Button order (medical before child before other), oldest first inside a category —
+    # never "most urgent first", because all of them are urgent.
+    assert [t.id for t in d.list()] == [medical.id, child.id, other.id]
+
+
+def test_a_repeated_call_is_one_ticket():
+    d = desk()
+    first = d.create("lost", conversation="c")
+    d.tick[0] = 30
+    assert d.create("lost", conversation="c").id == first.id
+    # A different category from the same passenger is a real second problem.
+    assert d.create("medical", conversation="c").id != first.id
+    # After the dedup window the same words are a new call: the old window was refreshed above.
+    d.tick[0] = helpdesk.DEDUP_S * 2 + 1
+    assert d.create("lost", conversation="c").id != first.id
+
+
+def test_a_silent_call_for_help_becomes_an_emergency():
+    d = desk(silence_after_s=120)
+    ticket = d.create("lost", conversation="c")
+    d.tick[0] = 60
+    assert d.sweep() == []                       # still answering / just called
+    assert ticket.status == "new"
+    d.tick[0] = 130
+    raised = d.sweep()
+    assert [t.id for t in raised] == [ticket.id]
+    assert ticket.status == "escalated" and ticket.escalation_reason == "passenger_stopped_responding"
+    assert (ticket.id, True) in d.sent           # staff are told about the escalation
+    assert d.sweep() == []                       # escalated once, not on every message
+
+
+def test_saying_something_keeps_the_ticket_calm():
+    d = desk(silence_after_s=120)
+    ticket = d.create("medical", conversation="c")
+    d.tick[0] = 100
+    d.touch("c")                                 # the passenger is still there
+    d.tick[0] = 200
+    assert d.sweep() == [] and ticket.status == "new"
+
+
+def test_send_is_a_stub_that_transmits_nothing():
+    """The brief asks for SEND() to be a no-op until a real integration exists."""
+    assert SEND(type("T", (), {"id": "X"})(), False) is None
+
+
+def test_confirmation_exists_in_three_languages_and_names_the_ticket():
+    d = desk()
+    for language in ("ru", "en", "sk"):
+        for category in CATEGORIES:
+            ticket = d.create(category, conversation=f"{language}-{category}", language=language)
+            assert ticket.id in ticket.message, (language, category)
+    assert "called" in d.create("medical", language="en").message.lower()
+    assert "objednaná" in d.create("wheelchair", language="sk").message
+
+
+def test_escalated_ticket_says_why_in_the_passengers_language():
+    d = desk(silence_after_s=0)
+    ticket = d.create("lost", language="en")
+    d.escalate(ticket.id)
+    assert "stopped answering" in ticket.message
+    assert "ticket" in ticket.to_dict()["message"]
+
+
+def test_help_desk_attaches_itself_and_answers_in_the_chat(container):
+    """container.py is not edited: the agent registers call_help next to the other tools."""
+    agent, llm = make_agent(container, ['{"type":"final","answer":"Оставайтесь на месте."}'])
+    agent.grounder = Grounder(container.tools, container.info)
+    assert agent.has_help_desk is True and "call_help" in container.tools
+    assert "call_help" in agent.system
+    reply = asyncio.run(agent.handle("Я потерялся, позови на помощь", {}))
+    assert reply["tools_used"] == ["call_help"]
+    assert reply["help"]["tickets"][0]["category"] == "lost"
+    # The UI paints reply_text only, so the ticket number must be there even though the model
+    # did not repeat it.
+    assert reply["help"]["tickets"][0]["id"] in reply["reply_text"]
+    # The model sees the ticket, not the whole envelope.
+    seen = json.loads(llm.calls[0][-1]["content"])["known_facts"][0]["result"]
+    assert seen["ticket_id"] == reply["help"]["tickets"][0]["id"] and "confirmation" in seen
+
+
+def test_the_model_may_open_a_ticket_itself(container):
+    """No grounder: the decisions come from the model's own tool call."""
+    agent, _ = make_agent(container, [
+        '{"type":"tool_call","name":"call_help","arguments":{"category":"child","note":"мальчик 5 лет"}}',
+        '{"type":"final","answer":"Ищем ребёнка."}'])
+    reply = asyncio.run(agent.handle("Ребёнок пропал в терминале", {}))
+    assert reply["help"]["tickets"][0]["category"] == "child"
+    assert "мальчик 5 лет" == reply["help"]["tickets"][0]["note"]
+
+
+def agent_on_a_clock(container, clock, replies):
+    """A chat whose ticket desk shares the test clock.
+
+    The container fixture already built a ChatAgent, which registered call_help with the
+    container clock; a second agent would reuse that desk and the fake clock would be ignored.
+    """
+    container.tools.register(CallHelpTool(TicketDesk(lambda: clock[0])))
+    return ChatAgent(ScriptedLLM(replies), container.tools, container.sources, lambda: clock[0],
+                     grounder=Grounder(container.tools, container.info))
+
+
+def test_a_silent_passenger_is_escalated_and_told_once(container):
+    """Called for help, then stopped answering: the ticket becomes an emergency by itself."""
+    clock = [container.now()]
+    agent = agent_on_a_clock(container, clock, [
+        '{"type":"final","answer":"ok"}', '{"type":"final","answer":"Туалет слева."}',
+        '{"type":"final","answer":"ok"}'])
+    first = asyncio.run(agent.handle("зови на помощь", {}))
+    ticket_id = first["help"]["tickets"][0]["id"]
+    clock[0] = clock[0] + timedelta(seconds=helpdesk.SILENCE_AFTER_S + 1)
+    second = asyncio.run(agent.handle("Где туалет?", {}))
+    assert second["help"]["escalated"][0]["id"] == ticket_id
+    assert "не ответили" in second["reply_text"]
+    assert "Туалет слева." in second["reply_text"]
+    third = asyncio.run(agent.handle("А где кафе?", {}))
+    assert third["help"] is None           # said once, the ticket stays escalated
+
+
+def test_an_escalation_does_not_leak_into_another_passengers_chat(container):
+    """The sweep runs on whoever writes next, which is often somebody else."""
+    clock = [container.now()]
+    agent = agent_on_a_clock(container, clock, ['{"type":"final","answer":"ok"}'] * 4)
+    asyncio.run(agent.handle("зови на помощь", {"session_id": "alice"}))
+    clock[0] = clock[0] + timedelta(seconds=helpdesk.SILENCE_AFTER_S + 1)
+    bob = asyncio.run(agent.handle("Где туалет?", {"session_id": "bob"}))
+    assert bob["help"] is None and "не ответили" not in bob["reply_text"]
+    alice = asyncio.run(agent.handle("Где туалет?", {"session_id": "alice"}))
+    assert alice["help"]["escalated"] and "не ответили" in alice["reply_text"]
+
+
+def test_a_lost_bag_is_routed_to_the_counter_and_opens_no_ticket(container):
+    agent, _ = make_agent(container, ['{"type":"final","answer":"Стойка на 1 этаже."}'])
+    agent.grounder = Grounder(container.tools, container.info)
+    reply = asyncio.run(agent.handle("Я потерял багаж",
+                                     {"location_place_id": "f1:33_counter_e"}))
+    assert reply["help"] is None
+    assert {t for t in reply["tools_used"]} == {"find_places", "get_route"}
+    assert reply["routes"][0]["destination"]["name"].startswith("Розыск багажа")
+
+
+@pytest.mark.parametrize("text,language", [
+    ("zavolajte pomoc", "sk"),
+    ("pomôžte mi", "sk"),
+    ("stratil som sa", "sk"),
+    ("dieťa sa stratilo", "sk"),
+    ("zle mi je", "sk"),
+    ("potrebujem vozík", "sk"),
+    ("Мне плохо", "ru"),
+    ("где мой гейт", "ru"),
+    ("call help please", "en"),
+    ("I feel unwell", "en"),
+])
+def test_an_emergency_is_answered_in_the_language_it_was_reported_in(text, language):
+    """A Slovak distress call must not fall back to English: the help words carry the language."""
+    from gateway.agent.avia_rules import detect_language
+    assert detect_language(text) == language
+
+
+@pytest.mark.parametrize("text,category", [
+    ("zavolajte pomoc", "other"),
+    ("pomôžte mi", "other"),
+    ("stratil som sa", "lost"),
+    ("dieťa sa stratilo", "child"),
+    ("zle mi je", "medical"),
+    ("potrebujem vozík", "wheelchair"),
+])
+def test_slovak_distress_opens_the_same_tickets(text, category):
+    assert detect_request(text) == category

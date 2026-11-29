@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from gateway.agent.helpdesk import detect_request, lost_baggage
 from gateway.agent.tools import PassengerContext, ToolRegistry
 from gateway.services import InfoService
 
@@ -152,6 +153,21 @@ class Grounder:
         asks_where = _has(text, WHERE_WORDS)
         knows_location = bool(ctx.location_place_id or (ctx.floor_id and ctx.x is not None))
         calls: list[PlannedCall] = []
+
+        # Someone asking for help must never be answered with a tool search first: the ticket is
+        # opened from the passenger's own words, before the model is asked anything. The words
+        # "потерялся"/"lost" also live in CATEGORY_WORDS, so nothing else is planned here: the
+        # model can still call a tool itself after the ticket exists.
+        help_category = detect_request(message)
+        if help_category is not None and "call_help" in self.tools:
+            return [PlannedCall("call_help", {"category": help_category, "note": message.strip()})]
+
+        # "Я потерял багаж" is not an emergency: the passenger goes to the Lost & Found counter.
+        if lost_baggage(text.lower()):
+            calls.append(PlannedCall("find_places", {"category": "lost_and_found"}))
+            if knows_location:
+                calls.append(PlannedCall("get_route", {"category": "lost_and_found"}))
+            return calls
 
         kind = "arrival" if _has(text, ("прилет", "прилёт", "arriv", "откуда", "prílet", "prilet")) else "departure"
         city = next((c for c, words in CITY_WORDS.items() if _has(text, words)), None)
