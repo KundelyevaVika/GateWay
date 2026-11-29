@@ -1,11 +1,12 @@
 """Places in the terminal: search, categories, gates and baggage belts."""
 from __future__ import annotations
 
+import math
 from collections import Counter
 
 from gateway.models import Place
 from gateway.repositories import MapRepository
-from gateway.services.routing import Graph
+from gateway.services.routing import MAX_SNAP_PX, Graph
 
 # Passenger words -> categories used in data/places.json
 CATEGORY_ALIASES: dict[str, tuple[str, ...]] = {
@@ -28,6 +29,9 @@ CATEGORY_ALIASES: dict[str, tuple[str, ...]] = {
     "lounge": ("lounge",),
     "smoking": ("smoking_area",),
     "elevator": ("elevator",),
+    "stairs": ("stairs_or_escalator",),
+    "escalator": ("stairs_or_escalator",),
+    "lift": ("elevator",),
 }
 
 
@@ -69,7 +73,13 @@ class PlaceService:
         return result
 
     def is_routable(self, place: Place) -> bool:
-        return place.routable and self._graph.is_connected(place.entrance_node_id)
+        """A route may end (or start) here only at a mapped entrance node that has an enabled corridor.
+        Places without one are listed and described, but never routed to: no line through walls."""
+        if not (place.routable and self._graph.is_connected(place.entrance_node_id)):
+            return False
+        nx, ny = self._graph.point(place.entrance_node_id)       # "Invalid position": no node within 100 px
+        return (self._graph.floor_of(place.entrance_node_id) == place.floor_id
+                and math.hypot(nx - place.x, ny - place.y) <= MAX_SNAP_PX)
 
     def routable_in(self, category: str) -> list[Place]:
         return self.search(category=category, routable_only=True)

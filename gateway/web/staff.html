@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>GatewayHub — Staff help requests</title>
+  <style>
+    :root { --bg: #050811; --card: rgba(23, 29, 45, 0.9); --border: rgba(255, 255, 255, 0.09);
+            --muted: #94a3b8; --blue: #0a84ff; --red: #f87171; --green: #4ade80; --amber: #fbbf24; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: radial-gradient(circle at 20% 0%, #0c1628, var(--bg) 60%); color: #e5e7eb;
+           font: 15px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; min-height: 100vh; }
+    header { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+             justify-content: space-between; padding: 14px clamp(14px, 3vw, 32px);
+             background: rgba(8, 12, 22, 0.9); backdrop-filter: blur(14px); border-bottom: 1px solid var(--border); }
+    h1 { margin: 0; font-size: 19px; }
+    .sub { color: var(--muted); font-size: 12.5px; }
+    .controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    input, button { font: inherit; }
+    input { background: var(--card); border: 1px solid var(--border); color: #fff; border-radius: 10px; padding: 8px 10px; }
+    label.chk { color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; }
+    main { padding: 16px clamp(14px, 3vw, 32px) 40px; display: grid; gap: 12px;
+           grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 14px 16px;
+            display: flex; flex-direction: column; gap: 8px; }
+    .card.urgent { border-color: rgba(248, 113, 113, 0.55); box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.25); }
+    .card.accepted { border-color: rgba(10, 132, 255, 0.5); }
+    .card.closed { opacity: 0.55; }
+    .top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+    .reason { font-weight: 700; font-size: 16.5px; color: #fff; }
+    .pill { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
+    .pill.new { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+    .pill.accepted { background: rgba(10, 132, 255, 0.18); color: #60a5fa; }
+    .pill.done { background: rgba(74, 222, 128, 0.16); color: var(--green); }
+    .pill.cancelled { background: rgba(148, 163, 184, 0.16); color: var(--muted); }
+    .pill.urgent { background: rgba(248, 113, 113, 0.18); color: var(--red); }
+    .row { font-size: 14px; } .row b { color: var(--muted); font-weight: 600; margin-right: 4px; }
+    .note { background: rgba(255, 255, 255, 0.05); border-radius: 10px; padding: 8px 10px; white-space: pre-wrap; }
+    .actions { display: flex; gap: 8px; margin-top: 4px; }
+    .actions button { flex: 1; border: none; border-radius: 12px; padding: 10px; font-weight: 700; cursor: pointer; color: #fff; }
+    .accept { background: linear-gradient(135deg, #0a84ff, #2563eb); }
+    .done { background: linear-gradient(135deg, #16a34a, #15803d); }
+    .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 60px 10px; }
+    .err { color: var(--red); }
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Help requests</h1>
+    <div class="sub" id="meta">Loading…</div>
+  </div>
+  <div class="controls">
+    <input id="staff-name" placeholder="Your name" maxlength="60" autocomplete="name">
+    <label class="chk"><input type="checkbox" id="show-closed"> show finished</label>
+  </div>
+</header>
+<main id="list"></main>
+
+<script>
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const STATUS = { new: "New — waiting", accepted: "On the way", done: "Done", cancelled: "Cancelled by passenger" };
+  let known = new Set();
+  let first = true;
+
+  $("#staff-name").value = localStorage.getItem("gh_staff_name") || "";
+  $("#staff-name").addEventListener("input", (e) => localStorage.setItem("gh_staff_name", e.target.value.trim()));
+  $("#show-closed").addEventListener("change", load);
+
+  function waited(iso) {
+    const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+    return min < 1 ? "just now" : `${min} min ago`;
+  }
+
+  async function act(id, status) {
+    const staff = $("#staff-name").value.trim();
+    if (status === "accepted" && !staff) { $("#staff-name").focus(); alertBox("Enter your name first"); return; }
+    const res = await fetch(`/api/help/${id}/status`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ status, staff: staff || null }) });
+    if (!res.ok) alertBox((await res.json().catch(() => ({})))?.detail?.message || `HTTP ${res.status}`);
+    load();
+  }
+  function alertBox(msg) { $("#meta").innerHTML = `<span class="err">${esc(msg)}</span>`; }
+
+  async function load() {
+    try {
+      const res = await fetch(`/api/help${$("#show-closed").checked ? "?all=true" : ""}`);
+      const items = await res.json();
+      const open = items.filter((r) => r.status === "new" || r.status === "accepted");
+      const fresh = items.filter((r) => r.status === "new" && !known.has(r.id));
+      if (!first && fresh.length) {
+        if (navigator.vibrate) navigator.vibrate(300);
+        document.title = `(${fresh.length}) New help request`;
+      } else if (!open.some((r) => r.status === "new")) {
+        document.title = "GatewayHub — Staff help requests";
+      }
+      items.forEach((r) => known.add(r.id));
+      first = false;
+      $("#meta").textContent = `${open.filter((r) => r.status === "new").length} waiting • ${open.filter((r) => r.status === "accepted").length} in progress • updated ${new Date().toLocaleTimeString()}`;
+      $("#list").innerHTML = items.length ? items.map(card).join("") : `<div class="empty">No open requests 👍</div>`;
+    } catch (e) {
+      alertBox(`Server not reachable: ${e.message}`);
+    }
+  }
+
+  function card(r) {
+    const closed = r.status === "done" || r.status === "cancelled";
+    return `<article class="card ${r.urgent && !closed ? "urgent" : ""} ${r.status === "accepted" ? "accepted" : ""} ${closed ? "closed" : ""}">
+      <div class="top">
+        <div class="reason">${esc(r.reason_title)}</div>
+        <div>${r.urgent ? `<span class="pill urgent">Urgent</span> ` : ""}<span class="pill ${r.status}">${esc(STATUS[r.status] || r.status)}</span></div>
+      </div>
+      <div class="row"><b>#</b>${esc(r.id)} • ${esc(waited(r.created_at))}</div>
+      <div class="row"><b>Where:</b>${esc(r.location_text)}</div>
+      ${r.flight_code ? `<div class="row"><b>Flight:</b>${esc(r.flight_code)}</div>` : ""}
+      <div class="row"><b>Do:</b>${esc(r.staff_hint)}</div>
+      ${r.note ? `<div class="note">${esc(r.note)}</div>` : ""}
+      ${r.staff ? `<div class="row"><b>Staff:</b>${esc(r.staff)}</div>` : ""}
+      ${closed ? "" : `<div class="actions">
+        ${r.status === "new" ? `<button class="accept" onclick="act('${esc(r.id)}','accepted')">I'm going</button>` : ""}
+        <button class="done" onclick="act('${esc(r.id)}','done')">Done</button>
+      </div>`}
+    </article>`;
+  }
+
+  load();
+  setInterval(load, 4000);
+</script>
+</body>
+</html>
