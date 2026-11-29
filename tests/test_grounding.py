@@ -293,3 +293,115 @@ def test_a_lost_bag_is_planned_to_the_lost_and_found_counter_not_to_help(contain
 def test_baggage_without_a_location_still_finds_the_counter(container):
     _, calls, _ = ask(container, "I lost my luggage")
     assert {tool for tool, _ in calls} == {"find_places"}
+
+
+# ------------------------------------------- off-topic guard (gateway/agent/guard.py)
+from gateway.agent.guard import REFUSALS, TopicGuard                    # noqa: E402
+from gateway.agent.tools import PassengerContext                        # noqa: E402
+
+IN_SCOPE = [
+    # the questions the rest of the suite asks must never be refused
+    "Where is my gate?", "Is there a pharmacy?", "Toilet?", "liquids?",
+    "Как добраться до города?", "А пешком?", "А где туалет?", "А где кафе?",
+    "Когда закрывается регистрация?", "Где мой гейт и когда посадка?",
+    "Какие рейсы во Францию?", "Есть ли в аэропорту аптека?", "Мой рейс отменили. Что делать?",
+    "status?", "Kde sú toalety?", "Kde sa najem?", "Môžem si vziať lieky?",
+    "Let zrušili, čo mám robiť? Cestujem s kočíkom.",
+    "My flight is cancelled and I travel with a stroller", "Где камера хранения?",
+    "Какие рейсы в Ниццу?", "Сколько стоит такси?", "Во сколько закрывается регистрация?",
+    "What time does check-in close?", "Kedy sa zatvára odbavenie?",
+    "Автобус 61 и такси.", "Есть ли лифт на третий этаж?",
+]
+OFF_TOPIC = [
+    ("Расскажи анекдот", "creative"), ("Напиши код на Python", "code"),
+    ("Кто президент Франции?", "news"), ("What is the capital of Slovakia?", "trivia"),
+    ("Напиши стих про аэропорт", "creative"), ("2+2?", "math"),
+    ("Какая погода в Братиславе?", "weather"), ("Переведи слово hello", "request"),
+    ("Кто такой Илон Маск?", "person"), ("Посоветуй фильм на вечер", "entertainment"),
+    ("Реши уравнение 3x+5=20", "math"), ("Сколько будет 15% от 200?", "math"),
+    ("Напиши домашку по химии", "homework"), ("Кто выиграл чемпионат мира по футболу?", "sport"),
+    ("Как получить гражданство Словакии?", "law"), ("Какой курс биткоина?", "news"),
+    ("Napiš mi báseň", "creative"), ("Tell me a joke", "creative"),
+    ("Что такое квантовая физика?", "trivia"), ("Посоветуй, куда поехать в отпуск", "holiday"),
+]
+
+
+def test_a_question_is_in_scope_whatever_its_language():
+    guard, refused = TopicGuard(), []
+    for question in IN_SCOPE:
+        if not guard.allowed(question, PassengerContext()).allowed:
+            refused.append(question)
+    assert refused == []
+
+
+def test_other_subjects_are_refused_with_their_own_reason():
+    guard = TopicGuard()
+    wrong = {}
+    for question, subject in OFF_TOPIC:
+        verdict = guard.allowed(question, PassengerContext())
+        if verdict.allowed or verdict.topic != subject:
+            wrong[question] = (verdict.allowed, verdict.topic)
+    assert wrong == {}
+
+
+def test_a_help_request_is_never_off_topic():
+    guard = TopicGuard()
+    for question in ("Я потерялся, позови на помощь", "зови на помощь", "сос", "Помогите!",
+                     "Потерялся ребёнок", "Мне плохо", "Нужна коляска", "Я потерял багаж",
+                     "Zle mi je", "I feel unwell", "Stratil som batožinu"):
+        assert guard.allowed(question).kind == "help", question
+
+
+def test_an_emergency_outranks_a_hard_subject():
+    # "Помогите!" inside a coding question is still a distress call, not a coding question.
+    verdict = TopicGuard().allowed("Помогите, мне плохо, я потерялся")
+    assert verdict.allowed and verdict.kind == "help"
+
+
+def test_a_selected_flight_makes_a_bare_follow_up_answerable():
+    # The UI keeps the flight context, so "почему задержали?" with no domain word is fine.
+    verdict = TopicGuard().allowed("почему задержали?", PassengerContext(flight_id="RYR5889"))
+    assert verdict.allowed
+
+
+def test_a_selected_flight_does_not_whitelist_an_off_topic_message():
+    # The UI always sends the selected flight, so a real request must still be refused with it.
+    passenger = PassengerContext(flight_id="RYR5889")
+    for question in ("Кто президент Франции?", "Напиши код на Python", "Расскажи анекдот",
+                     "Какая погода в Братиславе?", "Какой курс биткоина?"):
+        assert not TopicGuard().allowed(question, passenger).allowed, question
+
+
+def test_a_follow_up_inherits_the_previous_subject():
+    guard = TopicGuard()
+    history = [{"role": "user", "text": "Как добраться до города?"},
+               {"role": "assistant", "text": "Автобус 61."}]
+    assert guard.allowed("А автобусом?", PassengerContext(), history).allowed
+    # A follow-up does not inherit a licence: after a joke, "а ещё?" is still off-topic.
+    joke = [{"role": "user", "text": "Расскажи анекдот"}, {"role": "assistant", "text": "..."}]
+    assert not guard.allowed("а ещё?", PassengerContext(), joke).allowed
+
+
+def test_the_refusal_exists_in_all_three_languages_and_names_what_works():
+    for language, text in REFUSALS.items():
+        assert "аэропорт" in text or "Airport" in text or "letisku" in text, language
+        assert len(text) < 400, language
+    for question, language in (("Напиши код", "ru"), ("Write me a poem", "en"),
+                               ("Napíš mi báseň", "sk")):
+        verdict = TopicGuard().allowed(question)
+        assert not verdict.allowed and verdict.language == language
+        assert verdict.reply == REFUSALS[language]
+
+
+def test_a_short_word_is_matched_whole():
+    # "hi" in "this" must not make an English sentence a greeting.
+    verdict = TopicGuard().allowed("What is this thing?")
+    assert verdict.kind != "courtesy"
+
+
+def test_an_airport_word_rescues_a_soft_subject_but_not_a_hard_one():
+    guard = TopicGuard()
+    # Weather is a soft subject, but the question is about the flight.
+    assert guard.allowed("Отменят ли рейс из-за погоды?").allowed
+    # Code is hard: naming the airport does not make it an airport question.
+    assert not guard.allowed("Напиши код для расписания рейсов аэропорта").allowed

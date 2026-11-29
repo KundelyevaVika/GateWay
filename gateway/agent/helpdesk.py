@@ -86,15 +86,40 @@ ESCALATED_NOTE = {
 CHILD_WORDS = ("ребёнок", "ребенок", "ребёнк", "ребенк", "дети", "дитя", "малыш", "подросток",
                "child", "children", "kid", "toddler", "unaccompanied", "minor",
                "dieťa", "dieta", "deti", "bábätk", "babatk")
-CHILD_TROUBLE_WORDS = ("потерял", "потеряш", "пропал", "пропал", "один", "одна", "осталс", "убежал",
+# "Мой сын пропал" names the child by relation, not by the word "ребёнок". The English forms keep
+# the possessive so that "personal" or "person" never read as a missing son.
+FAMILY_WORDS = ("сын", "доч", "внук", "внучк", "племянн", "племянниц",
+                "my son", "my daughter", "our son", "our daughter", "his son", "her son",
+                "his daughter", "her daughter", "their son", "their daughter",
+                "syn", "dcér", "dcer", "vnuk", "vnučk", "vruck")
+CHILD_TROUBLE_WORDS = ("потерял", "потеряш", "пропал", "пропала", "один", "одна",
+                       "осталс", "убежал", "не могу найти", "не нашли", "ищу",
                        "alone", "lost", "missing", "went away", "ran off", "cannot find",
+                       "can't find", "looking for",
                        "straten", "stratil", "sám", "sama", "sam", "zmizol", "neviem nájsť")
+# A relative alone is not enough: "my son lost his bag" is a baggage question, so a family word
+# needs the child itself to be gone, not just a general "lost" somewhere in the sentence.
+FAMILY_TROUBLE_WORDS = ("пропал", "пропала", "потерялся", "потерялась", "потеряш", "не могу найти",
+                        "не нашли", "ищу", "осталс", "убежал", "один", "одна",
+                        "missing", "went away", "ran off", "cannot find", "can't find",
+                        "looking for", "is gone", "alone", "is lost", "went missing",
+                        "lost my son", "lost my daughter",
+                        "stratil", "stratila", "zmizol", "zmizla", "neviem nájsť", "sám", "sama")
 MEDICAL_WORDS = ("мне плохо", "плохо себя", "стало плохо", "тошнит", "обморок", "задыха",
                  "сердечн", "нездоров", "температур", "болит", "боль в", "кровотеч", "травм",
                  "врача", "скорую", "unwell", "feel sick", "i feel bad", "fainting", "passed out",
                  "chest pain", "injured", "bleeding", "cannot breathe", "can't breathe", "sick",
                  "nedobre", "mdlo", "nevolno", "bolí ma", "boli ma", "zranen", "krvác",
-                 "zle mi je", "je mi zle", "zle sa cítim", "necitim sa dobre", "necítim sa dobre")
+                 "zle mi je", "je mi zle", "zle sa cítim", "necitim sa dobre", "necítim sa dobre",
+                 # A passenger cannot breathe, has fallen, or asks for an ambulance in so many
+                 # words: those are emergencies even without the word "help".
+                 "не могу дышать", "не дышу", "тяжело дышать", "трудно дышать", "задыхаюсь",
+                 "не могу встать", "не могу поднят", "упал", "упала", "потерял сознание",
+                 "потеряла сознание", "скорая", "неотложк", "аллерги", "нужен врач", "нужна врач",
+                 "вызовите врач", "вызовите скор",
+                 "difficulty breathing", "hard to breathe", "ambulance", "first aid", "allergic",
+                 "need a doctor", "need a medic", "collapsed", "fell down", "i fell",
+                 "nemôžem dýchať", "nemozem dychat", "záchranku", "zachranku", "lekára", "alergi")
 WHEELCHAIR_WORDS = ("wheelchair", "wheel chair", "не могу идти", "cannot walk", "can't walk",
                     "немощ", "prm", "reduced mobility", "immobile")
 # "коляска", "kočík", "stroller" mean a pram as often as a wheelchair: they only count together
@@ -113,7 +138,15 @@ CALL_WORDS = ("на помощь", "позови", "позовите", "зови
               "срочно помог", "mayday",
               "call help", "call for help", "call staff", "call security", "call someone",
               "help me", "send help", "get help", "emergency",
-              "volaj", "zavolaj", "pomôžte mi", "pomozte mi", "privolaj", "tiesňov", "tiesnov")
+              "volaj", "zavolaj", "pomôžte mi", "pomozte mi", "privolaj", "tiesňov", "tiesnov",
+              # A passenger who names the person they need is asking for help, not for a map.
+              "сотрудник", "сотрудника", "работник аэропорт", "представител", "охрану", "полици",
+              "a staff member", "staff member", "somebody", "someone", "security", "police",
+              "zamestnanc", "pracovník", "pracovnika", "ochrank",
+              # A theft is an emergency too: the passenger needs staff, not an explanation.
+              "обокрал", "ограбил", "украл", "украли", "пропал кошел", "пропали документ",
+              "robbed", "burgled", "stolen", "pickpocket",
+              "okradl", "ukradl", "ukradli")
 # Weak help words only start a ticket when the message is short and asks for nothing else:
 # "помогите найти туалет" is a navigation question, not a distress call.
 WEAK_CALL_WORDS = ("помоги", "помогите", "помощь", "help", "pomôž", "pomoz", "pomoc", "pomôžte",
@@ -132,14 +165,23 @@ IMPERATIVE = re.compile(r"\b(помоги|помогите|позови|позо
                         re.IGNORECASE)
 # "я потерял багаж" is a service request, not an emergency: it goes to the Lost & Found counter.
 LOST_BAGGAGE_WORDS = ("потерял багаж", "потеряла багаж", "потеряли багаж", "пропал багаж",
-                      "пропала сумк", "багаж не приш", "не пришёл багаж", "не пришел багаж",
-                      "нет багажа", "потеря багажа", "чемодан не приш", "потерял чемодан",
-                      "lost my bag", "lost my luggage", "lost baggage", "lost luggage",
-                      "baggage did not arrive", "baggage didn't arrive", "missing luggage",
-                      "baggage is missing", "delayed baggage", "damaged baggage",
-                      "stratená batožina", "stratil som batožinu", "batožina nedorazila",
-                      "batožina chýba")
-BAGGAGE_TOPIC_WORDS = ("багаж", "чемодан", "сумк", "bag", "luggage", "baggage", "batožin")
+                      "пропала сумк", "пропал чемодан", "багаж не приш", "не пришёл багаж",
+                      "не пришел багаж", "нет багажа", "потеря багажа", "чемодан не приш",
+                      "потерял чемодан", "потеряла чемодан", "потерял сумк", "потеряла сумк",
+                      "потерял рюкзак", "потеряла рюкзак", "забыл сумк", "забыла сумк",
+                      "забыл чемодан", "забыла чемодан", "забыл рюкзак", "забыла рюкзак",
+                      "оставил сумк", "оставила сумк", "сумка пропала", "чемодан пропал",
+                      "lost my bag", "lost my bags", "lost my luggage", "lost baggage",
+                      "lost luggage", "lost my backpack", "lost my suitcase", "lost my case",
+                      "lost a bag", "bag is missing", "baggage did not arrive",
+                      "baggage didn't arrive", "luggage did not arrive", "suitcase is missing",
+                      "missing luggage", "missing bag", "baggage is missing", "delayed baggage",
+                      "damaged baggage", "left my bag", "left my luggage", "left my suitcase",
+                      "stratená batožina", "stratil som batožinu", "stratila som batožinu",
+                      "batožina nedorazila", "batožina chýba", "stratil som tašku",
+                      "nechal som tašku")
+BAGGAGE_TOPIC_WORDS = ("багаж", "чемодан", "сумк", "рюкзак", "bag", "luggage", "baggage",
+                       "suitcase", "backpack", "batožin", "batozin", "tašk", "task")
 
 
 def lost_baggage(text: str) -> bool:
@@ -185,7 +227,9 @@ def detect_request(text: str) -> Optional[str]:
     if QUESTION_START.match(lowered) and not IMPERATIVE.search(lowered):
         return None          # "как вызвать помощь?" is a question about the service
 
-    if _has(lowered, CHILD_WORDS) and (_has(lowered, CHILD_TROUBLE_WORDS) or _calls_for_help(lowered)):
+    if (_has(lowered, CHILD_WORDS) and (_has(lowered, CHILD_TROUBLE_WORDS)
+                                        or _calls_for_help(lowered))) or (
+            _has(lowered, FAMILY_WORDS) and _has(lowered, FAMILY_TROUBLE_WORDS)):
         return "child"
     if _has(lowered, MEDICAL_WORDS):
         return "medical"

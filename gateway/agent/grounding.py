@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from gateway.agent.helpdesk import detect_request, lost_baggage
+from gateway.agent.helpdesk import detect_request, lost_baggage, mentions_baggage
 from gateway.agent.tools import PassengerContext, ToolRegistry
 from gateway.services import InfoService
 
@@ -107,7 +107,7 @@ FOLLOW_UP_STARTS = ("and ", "or ", "what about",
                     "how about", "a ", "a čo", "a co", "čo tak", "co tak", "a keď", "a ked")
 
 
-def _is_follow_up(text: str) -> bool:
+def is_follow_up(text: str) -> bool:
     """Short or connective-led question that only makes sense with the previous turn."""
     stripped = text.strip()
     if stripped.startswith(FOLLOW_UP_STARTS):
@@ -138,7 +138,7 @@ class Grounder:
              history: list[dict[str, str]] | None = None) -> list[PlannedCall]:
         text = f" {message.lower()} "
         known = set(self.topics(text)) | {c for c, words in CATEGORY_WORDS.items() if _has(text, words)}
-        if history and not known and _is_follow_up(message):
+        if history and not known and is_follow_up(message):
             # "And how long is the ride?" carries no subject of its own: keep the one from the last turn.
             previous = " ".join(t["text"] for t in history if t["role"] == "user")[-400:].lower()
             if previous:
@@ -157,7 +157,7 @@ class Grounder:
             return [PlannedCall("call_help", {"category": help_category, "note": message.strip()})]
 
         # "I lost my luggage" is not an emergency: the passenger goes to the Lost & Found counter.
-        if lost_baggage(text.lower()):
+        if lost_baggage(text.lower()) or mentions_baggage(text):
             calls.append(PlannedCall("find_places", {"category": "lost_and_found"}))
             if knows_location:
                 calls.append(PlannedCall("get_route", {"category": "lost_and_found"}))
