@@ -7,16 +7,20 @@ import inspect
 import json
 import logging
 from abc import ABC, abstractmethod
-from typing import Any, Literal, Optional
+from typing import Any, Callable, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
+from gateway.agent.avia_rules import EVENT_FAMILIES, EVENT_LABEL, EVENTS, FlightReminders, detect_language, load_rules
+from gateway.agent.helpdesk import CATEGORIES, TicketDesk, categories, detect_request
 from gateway.services import FlightService, InfoService, PlaceService, RouteNotFound, RoutePlanner, RouteRequest
 from gateway.services.info import OPENSKY_SOURCE
 from gateway.services.places import CATEGORY_ALIASES
 
 log = logging.getLogger(__name__)
 PlaceCategory = Literal[tuple(CATEGORY_ALIASES)]  # type: ignore[valid-type]
+RuleEvent = Literal[(*EVENTS, "boarding_opens", *EVENT_FAMILIES)]  # type: ignore[valid-type]
+HelpCategory = Literal[tuple(CATEGORIES)]  # type: ignore[valid-type]
 
 
 class PassengerContext(BaseModel):
@@ -28,6 +32,8 @@ class PassengerContext(BaseModel):
     x: Optional[float] = None
     y: Optional[float] = None
     needs: list[str] = Field(default_factory=list)   # e.g. ["wheelchair"]
+    # Set by the agent from the request, not by the browser: which chat a ticket belongs to.
+    conversation: Optional[str] = None
 
     @property
     def wheelchair(self) -> bool:
@@ -206,10 +212,128 @@ class GetInfoTool(Tool):
         return {"topic": topic.to_dict(), "source_ids": list(topic.source_ids)}
 
 
+class GetFlightRulesTool(Tool):
+    name = "get_flight_rules"
+    description = (
+        "Published airline deadlines for the passenger's departure: when online check-in, airport "
+        "check-in, bag drop, gate arrival and boarding close, each with the place the passenger has "
+        "to go to. Deadlines count from the scheduled departure and come from the airline rule book, "
+        "not from live airport status. Omit flight_id to use the passenger's selected flight.")
+
+    class Args(Arguments):
+        flight_id: Optional[str] = Field(default=None, max_length=20)
+        event: Optional[RuleEvent] = None
+        language: Optional[Literal["ru", "en", "sk"]] = None
+
+    def __init__(self, flights: FlightService, places: Optional[PlaceService] = None,
+                 clock: Callable[[], Any] | None = None, language: str = "ru"):
+        self.flights, self.clock, self.language = flights, clock, language
+        rules = load_rules()
+        self.reminders = FlightReminders(rules, places) if rules is not None else None
+
+    def run(self, args, context):
+        if self.reminders is None:
+            return error("rules_unavailable", "The airline rule book is not installed on this server")
+        flight_id = args.flight_id or context.flight_id
+        if not flight_id:
+            return error("no_flight", "No flight number given and none selected in the app")
+        flight = self.flights.get(flight_id)
+        if flight is None:
+            return error("flight_not_found", f"Flight {flight_id} is not on today's board")
+        language = args.language or self.language
+        plan = self.reminders.plan(flight, self._now(), language, event=args.event)
+        plan["summary"] = FlightReminders.summary_lines(plan)
+        plan["announcement"] = FlightReminders.banner(plan)
+        return plan
+
+    def _now(self):
+        now = self.clock() if self.clock else None
+        if now is None:
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            now = datetime.now(ZoneInfo("Europe/Bratislava"))
+        return now
+
+    def for_model(self, result):
+        if "error" in result:
+            return result
+        language = result.get("language", "ru")
+        return {
+            "flight_id": result["flight_id"], "airline": result["airline"],
+            "airline_in_rule_book": result["airline_in_rule_book"],
+            "scheduled": result["scheduled"], "delay_minutes": result["delay_minutes"],
+            "deadlines": [{"at": item["at"], "event": item["event"],
+                           "label": EVENT_LABEL.get(item["event"], {}).get(language, item["event"]),
+                           "minutes_left": item["minutes_left"], "state": item["state"],
+                           "message": item["message"], "rule_id": item["rule_id"],
+                           "confidence": item["confidence"], "basis": item["basis"]}
+                          for item in result["deadlines"]],
+            "not_announced": [{"event": item["event"], "state": item["state"], "reason": item["reason"]}
+                              for item in result["unresolved"]],
+            "notes": result["notes"], "rules_checked_on": result["rules_checked_on"],
+            "rules_review_due_on": result["rules_review_due_on"],
+        }
+
+
+class CallHelpTool(Tool):
+    name = "call_help"
+    description = (
+        "Call airport staff to the passenger RIGHT NOW and open an emergency ticket. Use it as soon "
+        "as the passenger asks for help in words (\"help me\", \"pomôžte mi\", \"sos\", "
+        "\"call help\"), reports feeling unwell, needs a wheelchair, is lost, or a child is missing "
+        "or alone. Categories: wheelchair, medical, lost, child, other. The result contains the "
+        "ticket number and the exact confirmation to show the passenger — never invent a ticket.")
+
+    class Args(Arguments):
+        category: HelpCategory
+        note: Optional[str] = Field(default=None, max_length=300)
+        language: Optional[Literal["ru", "en", "sk"]] = None
+
+    def __init__(self, desk: TicketDesk, language: str = "ru"):
+        self.desk, self.language = desk, language
+
+    def run(self, args, context):
+        conversation = context.conversation or ""
+        existing = [t for t in self.desk.open_for(conversation) if t.category == args.category]
+        # The note is the passenger's own words; without one, fall back to the passenger's language,
+        # never to detect_language("") which would answer an empty string with "en".
+        language = args.language or (detect_language(args.note) if args.note else None) or self.language
+        ticket = self.desk.create(
+            category=args.category, note=args.note or "", conversation=conversation,
+            language=language, place_id=context.location_place_id, floor_id=context.floor_id,
+            x=context.x, y=context.y, flight_id=context.flight_id)
+        return {
+            "ticket": ticket.to_dict(),
+            "confirmation": ticket.message,
+            # A repeated call is one passenger, not two tickets: say "already called" instead.
+            "duplicate": any(t.id == ticket.id for t in existing),
+            "categories": categories(),
+            "source_ids": [],
+        }
+
+    def for_model(self, result):
+        if "error" in result:
+            return result
+        ticket = result["ticket"]
+        return {"ticket_id": ticket["id"], "category": ticket["category"],
+                "category_title": ticket["category_title"], "status": ticket["status"],
+                "duplicate": result["duplicate"], "confirmation": result["confirmation"],
+                "staff_hint": ticket["staff_hint"]}
+
+
 # ------------------------------------------------------------------------ registry
 class ToolRegistry:
     def __init__(self, tools: list[Tool]):
         self._tools = {t.name: t for t in tools}
+
+    def __contains__(self, name: str) -> bool:
+        return name in self._tools
+
+    def get(self, name: str) -> Optional[Tool]:
+        return self._tools.get(name)
+
+    def register(self, tool: Tool) -> None:
+        self._tools[tool.name] = tool
 
     def schemas(self) -> list[dict[str, Any]]:
         return [t.schema() for t in self._tools.values()]

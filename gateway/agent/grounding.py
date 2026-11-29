@@ -11,12 +11,23 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from gateway.agent.helpdesk import detect_request, lost_baggage
 from gateway.agent.tools import PassengerContext, ToolRegistry
 from gateway.services import InfoService
 
 # Words that show what a question is about (English and Slovak; Slovak also without diacritics).
 FLIGHT_WORDS = ("flight", "gate", "boarding", "delay", "cancel", "let ", "brána", "nástup",
-                "letu", "letí", "odlet", "prílet", "stav", "východ", "nástupn", "meškan", "zrušen", "môj let")
+                "letu", "letí", "odlet", "prílet", "stav", "východ", "nástupn", "meškan", "zrušen", "môj let",
+                # Check-in questions are about the passenger's own flight: show its card too.
+                "check-in", "checkin", "check in", "odbaven", "registráci")
+# Questions about check-in, bag drop and boarding cut-offs, where the airline rule book answers.
+# STRONG words name the process itself; WEAK words only make sense together with flight words.
+DEADLINE_WORDS = ("check-in", "checkin", "check in", "bag drop", "drop off my bag", "drop my bag",
+                  "baggage", "counter", "desk", "closes", "closing", "deadline",
+                  "registráci", "registrac", "odbaven", "batožin", "batozin", "pult", "zatvár",
+                  "zatvar")
+DEADLINE_WEAK_WORDS = ("how long", "how much time", "what time", "will i make it",
+                       "kedy", "koľko", "kolko", "stíham", "stiham", "o koľkej", "o kolkej")
 WHERE_WORDS = ("where", "how do i get", "nearest", "route", "kde", "najbli", "ako sa dostanem", "ako sa dostať", "ako nájdem", "kde nájdem", "trasa", "cesta k")
 MOVEMENT_AID_WORDS = ("wheelchair", "kočík", "kocik", "invalid", "imobil",
                       "hendikep", "prm", "assistance", "asisten", "stroller", "pram", "vozík", "vozik", "barl", "nevidiac")
@@ -137,6 +148,21 @@ class Grounder:
         knows_location = bool(ctx.location_place_id or (ctx.floor_id and ctx.x is not None))
         calls: list[PlannedCall] = []
 
+        # Someone asking for help must never be answered with a tool search first: the ticket is
+        # opened from the passenger's own words, before the model is asked anything. The words
+        # "I'm lost"/"stratil som sa" also live in CATEGORY_WORDS, so nothing else is planned here:
+        # the model can still call a tool itself after the ticket exists.
+        help_category = detect_request(message)
+        if help_category is not None and "call_help" in self.tools:
+            return [PlannedCall("call_help", {"category": help_category, "note": message.strip()})]
+
+        # "I lost my luggage" is not an emergency: the passenger goes to the Lost & Found counter.
+        if lost_baggage(text.lower()):
+            calls.append(PlannedCall("find_places", {"category": "lost_and_found"}))
+            if knows_location:
+                calls.append(PlannedCall("get_route", {"category": "lost_and_found"}))
+            return calls
+
         kind = "arrival" if _has(text, ("arriv", "prílet", "prilet")) else "departure"
         city = next((c for c, words in CITY_WORDS.items() if _has(text, words)), None)
         country = None if city else next((c for c, words in COUNTRY_WORDS.items() if _has(text, words)), None)
@@ -166,4 +192,11 @@ class Grounder:
 
         if flight_id and knows_location and _has(text, ("gate", "brána", "východ", "ako sa dostanem", "how do i get")):
             calls.append(PlannedCall("get_route", {"to_flight_gate": flight_id}))
+        # Airline deadlines are only useful together with a flight: "my flight" counts, a bare
+        # "check-in" does not, so a generic check-in question does not pull in a random flight.
+        asks_deadline = _has(text, DEADLINE_WORDS) or (
+            about_flight and _has(text, DEADLINE_WEAK_WORDS))
+        if flight_id and asks_deadline and "get_flight_rules" in self.tools:
+            # show_in_ui=False: the flight card already comes from get_flight above.
+            calls.append(PlannedCall("get_flight_rules", {"flight_id": flight_id}, show_in_ui=False))
         return calls

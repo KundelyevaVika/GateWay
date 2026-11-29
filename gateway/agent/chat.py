@@ -16,18 +16,22 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import time
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable
 
+from gateway.agent.avia_rules import FlightReminders, detect_language, load_rules
 from gateway.agent.grounding import Grounder
+from gateway.agent.helpdesk import TicketDesk, categories
 from gateway.agent.llm import AgentError, LLMClient
 from gateway.agent.prompts import SYSTEM_PROMPT
 from gateway.agent.session import MAX_HISTORY_CHARS, MAX_HISTORY_TURNS, ConversationMemory, conversation_key
-from gateway.agent.tools import PassengerContext, ToolRegistry
+from gateway.agent.tools import CallHelpTool, GetFlightRulesTool, PassengerContext, ToolRegistry
 from gateway.services.info import SourceCatalog
 
 MAX_MESSAGE_CHARS = 2000
+ANNOUNCED_TTL_S = 30 * 60      # remember announced deadlines for as long as a chat lives
 HISTORY_ROLES = {"user": "user", "human": "user", "assistant": "assistant", "bot": "assistant",
                  "model": "assistant", "ai": "assistant"}
 
@@ -90,11 +94,98 @@ class ReplyParser:
         raise ValueError("unknown reply shape")
 
 
+def _attach_rule_book(tools: ToolRegistry, clock: Callable[[], datetime]) -> bool:
+    """Register get_flight_rules from the tools already present, so container.py stays untouched.
+
+    The airline rule book is part of the agent, not of the server wiring: it only needs the
+    flight service (the tool next to it) and, optionally, the places index for counters.
+    """
+    if "get_flight_rules" in tools:
+        return True
+    if load_rules() is None:
+        return False
+    get_flight = tools.get("get_flight")
+    if get_flight is None:
+        return False
+    places = getattr(tools.get("find_places"), "places", None)
+    tools.register(GetFlightRulesTool(get_flight.flights, places, clock))
+    return True
+
+
+def _attach_help_desk(tools: ToolRegistry, clock: Callable[[], datetime]) -> "TicketDesk | None":
+    """Register call_help with a fresh ticket desk, so container.py stays untouched.
+
+    The desk needs only the clock, which the agent already has, so the chat can open an
+    emergency ticket without the server wiring knowing about it.
+    """
+    if "call_help" in tools:
+        return getattr(tools.get("call_help"), "desk", None)
+    desk = TicketDesk(clock)
+    tools.register(CallHelpTool(desk))
+    return desk
+
+
+class AnnouncementLedger:
+    """Deadlines already stated in a conversation, so the chat does not repeat itself.
+
+    The reminder is worth saying once ("check-in closes in 3 minutes"). Saying it again in every
+    later answer would bury the actual reply, so each (flight, event, time) is announced once.
+    """
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic, ttl_s: float = ANNOUNCED_TTL_S):
+        self.clock, self.ttl_s = clock, ttl_s
+        self._said: dict[str, dict[str, float]] = {}
+
+    @staticmethod
+    def key_of(reminders: dict[str, Any]) -> list[str]:
+        """Identity of each deadline that was stated: flight + event + time."""
+        # The tool plan calls the list "reminders"; the envelope block calls it "notifications".
+        stated = reminders.get("notifications")
+        if stated is None:
+            stated = FlightReminders.notifications(reminders)
+        return [f"{reminders['flight_id']}|{item['event']}|{item['at']}" for item in stated]
+
+    def fresh(self, conversation: str, reminders: dict[str, Any] | None) -> dict[str, Any] | None:
+        """The same plan with the already-announced deadlines dropped from `notifications`."""
+        if not reminders:
+            return None
+        self._prune(conversation)
+        said = self._said.get(conversation, {})
+        keys = self.key_of(reminders)
+        if not any(key not in said for key in keys):
+            return {**reminders, "reminders": [], "notifications": []}
+        return reminders
+
+    def mark(self, conversation: str, reminders: dict[str, Any] | None) -> None:
+        if not reminders:
+            return
+        said = self._said.setdefault(conversation, {})
+        now = self.clock()
+        for key in self.key_of(reminders):
+            said.setdefault(key, now)
+
+    def _prune(self, conversation: str) -> None:
+        said = self._said.get(conversation)
+        if not said:
+            return
+        cutoff = self.clock() - self.ttl_s
+        fresh = {key: seen for key, seen in said.items() if seen >= cutoff}
+        if fresh:
+            self._said[conversation] = fresh
+        else:
+            self._said.pop(conversation, None)
+
+
 class ChatAgent:
     def __init__(self, llm: LLMClient, tools: ToolRegistry, sources: SourceCatalog,
                  clock: Callable[[], datetime], max_tool_calls: int = 4, total_timeout_s: float = 240.0,
-                 grounder: Grounder | None = None, memory: ConversationMemory | None = None):
+                 grounder: Grounder | None = None, memory: ConversationMemory | None = None,
+                 announcements: AnnouncementLedger | None = None):
         self.llm, self.tools, self.sources, self.clock = llm, tools, sources, clock
+        self.has_rule_book = _attach_rule_book(tools, clock)
+        self.help_desk = _attach_help_desk(tools, clock)
+        self.has_help_desk = self.help_desk is not None
+        self.announcements = announcements if announcements is not None else AnnouncementLedger()
         self.grounder = grounder
         self.memory = memory if memory is not None else ConversationMemory()
         self.max_tool_calls, self.total_timeout_s = max_tool_calls, total_timeout_s
@@ -109,10 +200,26 @@ class ChatAgent:
         key = conversation_key(context)
         explicit = dialogue_history(history)
         turns = explicit or self.memory.turns(key)
+        escalated: list[Any] = []
+        if self.help_desk is not None:
+            # The browser does not send a chat id, so the agent binds the ticket to its own key.
+            passenger = passenger.model_copy(update={"conversation": key})
+            # A call for help that got no answer is an emergency on its own, and the only moment
+            # the agent runs is an incoming message: the sweep lives here. The next writer may be
+            # a different passenger, so the owner is told on their own next turn.
+            self.help_desk.sweep()
+            escalated = self.help_desk.unannounced_escalations(key)
+            self.help_desk.touch(key)          # this message proves the passenger is still there
         try:
-            envelope = await asyncio.wait_for(self._run(message, passenger, turns), self.total_timeout_s)
+            envelope = await asyncio.wait_for(self._run(message, passenger, turns, key, escalated),
+                                              self.total_timeout_s)
         except asyncio.TimeoutError:
             raise AgentError("agent_timeout", "The assistant took too long to answer") from None
+        self.announcements.mark(key, envelope.get("reminders"))
+        if self.help_desk is not None and escalated:
+            # One escalation per passenger: saying "you stopped answering" again and again
+            # would be noise, and the ticket stays escalated regardless.
+            self.help_desk.mark_announced(escalated)
         if not explicit:
             # Only the agent's own memory is updated, so a client cannot rewrite the history.
             self.memory.remember(key, message, envelope["reply_text"])
@@ -123,33 +230,77 @@ class ChatAgent:
         """Run the tool calls the question obviously needs, before asking the model."""
         shown: list[tuple[str, dict[str, Any]]] = []
         facts: list[dict[str, Any]] = []
-        if self.grounder is None:
-            return shown, facts
         flights: dict[str, dict[str, Any]] = {}
-        for call in self.grounder.plan(message, passenger, history):
-            arguments = dict(call.arguments)
-            if "to_flight_gate" in arguments:
-                flight = flights.get(arguments.pop("to_flight_gate").lower())
-                target = flight and (flight.get("gate_place_id") or flight.get("belt_place_id"))
-                if not target or flight.get("status") == "cancelled":
+        planned_rules: dict[str, Any] | None = None
+        help_calls: list[dict[str, Any]] = []
+        language = detect_language(message)
+        if self.grounder is not None:
+            for call in self.grounder.plan(message, passenger, history):
+                arguments = dict(call.arguments)
+                if call.name == "get_flight_rules" and "language" not in arguments:
+                    # The reminder text must be in the passenger's language, not the tool default.
+                    arguments["language"] = language
+                if call.name == "call_help" and "language" not in arguments:
+                    arguments["language"] = language
+                if "to_flight_gate" in arguments:
+                    flight = flights.get(arguments.pop("to_flight_gate").lower())
+                    target = flight and (flight.get("gate_place_id") or flight.get("belt_place_id"))
+                    if not target or flight.get("status") == "cancelled":
+                        continue
+                    arguments["to_place_id"] = target
+                result = await self.tools.execute(call.name, arguments, passenger)
+                if "error" in result:
                     continue
-                arguments["to_place_id"] = target
-            result = await self.tools.execute(call.name, arguments, passenger)
+                if call.name == "get_flight":
+                    flights[result["flight"]["flight_id"].lower()] = result["flight"]
+                    flights[call.arguments["flight_id"].lower()] = result["flight"]
+                if call.name == "get_flight_rules":
+                    planned_rules = result
+                if call.name == "call_help":
+                    help_calls.append({"arguments": arguments, "result": result})
+                facts.append({"tool": call.name, "arguments": arguments,
+                              "result": self.tools.for_model(call.name, result)})
+                if call.show_in_ui:
+                    shown.append((call.name, result))
+        reminders = await self._reminders(passenger, flights, facts, planned_rules, language)
+        return shown, facts, reminders, help_calls
+
+    async def _reminders(self, passenger: PassengerContext, flights: dict[str, dict[str, Any]],
+                         facts: list[dict[str, Any]], known: dict[str, Any] | None = None,
+                         language: str = "ru") -> dict[str, Any] | None:
+        """Airline deadlines for the flight in play, fetched without being asked.
+
+        The rule book (data/avia_rules.json) says when check-in, bag drop and boarding close;
+        those deadlines are worth stating before the passenger asks. The result is fed to the
+        model and, when a deadline is close, announced in the reply itself.
+        """
+        if "get_flight_rules" not in self.tools:
+            return None
+        plan = dict(known) if known else None
+        ids = list(dict.fromkeys(f["flight_id"] for f in flights.values()))
+        if not ids and passenger.flight_id:
+            ids = [passenger.flight_id]
+        if plan:
+            # The grounder already fetched this flight's rules; do not fetch them twice.
+            ids = [i for i in ids if i.lower() != plan["flight_id"].lower()]
+        for flight_id in ids[:2]:
+            arguments = {"flight_id": flight_id, "language": language}
+            result = await self.tools.execute("get_flight_rules", arguments, passenger)
             if "error" in result:
                 continue
-            if call.name == "get_flight":
-                flights[result["flight"]["flight_id"].lower()] = result["flight"]
-                flights[call.arguments["flight_id"].lower()] = result["flight"]
-            facts.append({"tool": call.name, "arguments": arguments,
-                          "result": self.tools.for_model(call.name, result)})
-            if call.show_in_ui:
-                shown.append((call.name, result))
-        return shown, facts
+            facts.append({"tool": "get_flight_rules", "arguments": arguments,
+                          "result": self.tools.for_model("get_flight_rules", result)})
+            plan = result
+        return plan
 
     async def _run(self, message: str, passenger: PassengerContext,
-                   history: list[dict[str, str]] | None = None) -> dict[str, Any]:
+                   history: list[dict[str, str]] | None = None,
+                   conversation: str = "", escalated: list[Any] | None = None) -> dict[str, Any]:
         history = history or []
-        results, facts = await self._prefetch(message, passenger, history)
+        escalated = escalated or []
+        results, facts, reminders, help_calls = await self._prefetch(message, passenger, history)
+        # A deadline announced in an earlier turn is not repeated in this one.
+        reminders = self.announcements.fresh(conversation, reminders)
         first: dict[str, Any] = {
             "now": self.clock().isoformat(timespec="minutes"),
             "passenger_context": passenger.model_dump(exclude_none=True),
@@ -164,20 +315,30 @@ class ChatAgent:
         for step in range(self.max_tool_calls + 1):
             reply = await self._next(messages)
             if isinstance(reply, FinalAnswer):
-                return self._envelope(reply.text, results)
+                return self._envelope(reply.text, results, reminders=reminders,
+                                      help_calls=help_calls, escalated=escalated,
+                                      conversation=conversation)
             if step == self.max_tool_calls:
                 break
-            result = await self.tools.execute(reply.name, reply.arguments, passenger)
+            arguments = dict(reply.arguments)
+            if reply.name == "call_help" and "language" not in arguments:
+                # The model rarely passes the language; the passenger's own words already show it.
+                arguments["language"] = detect_language(message)
+            result = await self.tools.execute(reply.name, arguments, passenger)
             results.append((reply.name, result))
+            if reply.name == "call_help" and "error" not in result:
+                help_calls.append({"arguments": arguments, "result": result})
             messages += [
                 {"role": "assistant", "content": json.dumps({"type": "tool_call", "name": reply.name,
-                                                             "arguments": reply.arguments}, ensure_ascii=False)},
+                                                             "arguments": arguments}, ensure_ascii=False)},
                 {"role": "user", "content": json.dumps({"tool_result": {
                     "name": reply.name, "result": self.tools.for_model(reply.name, result)}}, ensure_ascii=False)},
             ]
             if step == self.max_tool_calls - 1:
                 messages.append({"role": "user", "content": "Tool limit reached. Reply with type final now."})
-        return self._envelope("I could not finish the answer; here is what I found.", results, limit_reached=True)
+        return self._envelope("I could not finish the answer; here is what I found.", results,
+                              reminders=reminders, limit_reached=True, help_calls=help_calls,
+                              escalated=escalated, conversation=conversation)
 
     async def _next(self, messages: list[dict[str, str]]) -> ToolCall | FinalAnswer:
         raw = await self.llm.complete(self.system, messages)
@@ -192,7 +353,11 @@ class ChatAgent:
                 raise AgentError("invalid_response", "The model reply does not follow the protocol") from None
 
     def _envelope(self, text: str, results: list[tuple[str, dict[str, Any]]],
-                  limit_reached: bool = False) -> dict[str, Any]:
+                  reminders: dict[str, Any] | None = None,
+                  limit_reached: bool = False,
+                  help_calls: list[dict[str, Any]] | None = None,
+                  escalated: list[Any] | None = None,
+                  conversation: str = "") -> dict[str, Any]:
         ok = [(name, r) for name, r in results if "error" not in r]
         routes = [r for name, r in ok if name == "get_route"]
         flights = [r for name, r in ok if name == "get_flight"]
@@ -207,9 +372,12 @@ class ChatAgent:
         if routes:
             actions.append({"type": "show_route", "target_place_id": routes[-1]["place_id"]})
         source_ids = [s for _, r in ok for s in r.get("source_ids", [])]
+        if reminders:
+            source_ids += reminders["source_ids"]
+        help_block = self._help_block(help_calls, escalated, conversation)
         return {
-            "reply_text": text,
-            "sources": self.sources.resolve(source_ids),
+            "reply_text": self._with_banner(self._with_help(text, help_block), reminders),
+            "sources": self._resolve_sources(source_ids, reminders),
             "ui_flags": {"highlight_time_red": timing.get("highlight_red") if timing else None,
                          "walk_minutes": None},
             "actions": actions,
@@ -221,4 +389,101 @@ class ChatAgent:
             "demo_data": bool(flight or board),
             "limit_reached": limit_reached,
             "model": self.llm.name,
+            # Additive: published airline deadlines for the flight in play.
+            "reminders": self._reminder_block(reminders),
+            # Additive: an emergency ticket opened (or escalated) for this passenger.
+            "help": help_block,
         }
+
+    @staticmethod
+    def _reminder_block(reminders: dict[str, Any] | None) -> dict[str, Any] | None:
+        if not reminders:
+            return None
+        return {
+            "flight_id": reminders["flight_id"],
+            "airline": reminders["airline"],
+            "airline_in_rule_book": reminders["airline_in_rule_book"],
+            "scheduled": reminders["scheduled"],
+            "delay_minutes": reminders["delay_minutes"],
+            "announcement": FlightReminders.banner(reminders),
+            "notifications": FlightReminders.notifications(reminders),
+            "summary": FlightReminders.summary_lines(reminders),
+            "deadlines": reminders["deadlines"],
+            "not_announced": [{"event": item["event"], "state": item["state"],
+                               "reason": item["reason"]} for item in reminders["unresolved"]],
+            "notes": reminders["notes"],
+            "rules_checked_on": reminders["rules_checked_on"],
+            "rules_review_due_on": reminders["rules_review_due_on"],
+        }
+
+    def _resolve_sources(self, source_ids: list[str],
+                         reminders: dict[str, Any] | None) -> list[dict[str, Any]]:
+        """Resolve ids through the app catalogue, then fill airline rules from the rule book.
+
+        SourceCatalog only knows the map, OpenSky and the airport FAQ; airline rule sources
+        come from data/avia_rules.json and would otherwise render as a bare id.
+        """
+        resolved = self.sources.resolve(source_ids)
+        extra = {s["id"]: {"id": s["id"], "title": s["title"], "url": s.get("url"),
+                           "checked": s.get("checked_on")}
+                 for s in (reminders or {}).get("sources", [])}
+        return [extra.get(item["id"], item) if item["url"] is None else item for item in resolved]
+
+    @staticmethod
+    def _help_block(help_calls: list[dict[str, Any]] | None,
+                    escalated: list[Any] | None = None,
+                    conversation: str = "") -> dict[str, Any] | None:
+        """The ticket(s) touched in this turn, plus the button set the chat can offer.
+
+        `escalated` is the whole process's sweep, so it is filtered to this conversation: a
+        neighbour's silent ticket must not appear in this passenger's chat.
+        """
+        tickets = [c["result"]["ticket"] for c in (help_calls or []) if "ticket" in c["result"]]
+        escalated_tickets = [t.to_dict() for t in (escalated or [])
+                             if not conversation or t.conversation == conversation]
+        if not tickets and not escalated_tickets:
+            return None
+        return {"tickets": tickets or escalated_tickets, "escalated": escalated_tickets,
+                "categories": categories(), "open": True}
+
+    @staticmethod
+    def _with_help(text: str, help_block: dict[str, Any] | None) -> str:
+        """Put the ticket confirmation in front of the reply.
+
+        The chat UI renders reply_text only, so a ticket that lives in the `help` field would
+        never be seen. The model is told to quote it; when it did not, the server does — a
+        passenger who called for help must always see that help was actually requested.
+        """
+        if not help_block:
+            return text
+        spoken = (text or "").lower()
+        lines: list[str] = []
+        for ticket in help_block["tickets"]:
+            message = ticket["message"]
+            if ticket["id"].lower() in spoken or message.lower() in spoken:
+                continue                      # the reply already says it
+            lines.append(message)
+        if not lines:
+            return text
+        confirmation = "\n\n".join(lines)
+        return f"{confirmation}\n\n{text}" if text else confirmation
+
+    @staticmethod
+    def _with_banner(text: str, reminders: dict[str, Any] | None) -> str:
+        """Put a deadline that is due right now in front of the reply.
+
+        The chat UI renders reply_text only, so a deadline that lives in the `reminders` field
+        would never be seen. The prompt asks the model to state it; when the model did not, the
+        server does, so "check-in closes in 15 minutes" cannot be lost.
+        """
+        if not reminders:
+            return text
+        spoken = text.lower()
+        # Drop only the times the reply already states: a reply that mentions one deadline must
+        # still announce the other, and a deadline is never repeated twice in one bubble.
+        already = [item["at"] for item in FlightReminders.notifications(reminders)
+                   if item["at"] in spoken]
+        banner = FlightReminders.banner(reminders, exclude_at=already)
+        if not banner:
+            return text
+        return f"{banner}\n\n{text}" if text else banner
