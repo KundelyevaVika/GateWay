@@ -89,14 +89,12 @@
         "perfume",
         "drink",
         "water",
-        "жидкост",
         "tekutin",
-        "вод",
-        "напит",
-        "шампун",
-        "крем",
-        "пронести",
-        "voda"
+        "voda",
+        "tekutiny",
+        "nápoj",
+        "krém",
+        "šampón"
       ],
       "text": "Liquids, gels and aerosols in hand baggage must be in containers of at most 100 ml each, all packed in one transparent resealable bag of up to 1 litre. The size of the container counts, not how much is left in it. Take the bag out and put it in a tray at security. Medicines and baby food needed during the flight are exceptions. Larger liquids go in checked baggage.",
       "source_ids": [
@@ -112,10 +110,9 @@
         "screening",
         "laptop",
         "belt",
-        "досмотр",
         "kontrola",
-        "рамк",
-        "ноутбук"
+        "bezpečnostná kontrola",
+        "notebook"
       ],
       "text": "Security control is on the 2nd floor of the Departures terminal, reached by escalators in the central part of the building. Passengers with only hand baggage and a boarding pass can go straight there. At screening: put liquids and laptops in separate trays, take off coats, belt and watch, and empty pockets of metal items. The airport recommends arriving at least 2 hours before departure.",
       "source_ids": [
@@ -132,8 +129,9 @@
         "luggage storage",
         "store bags",
         "lockers",
-        "камера хранения",
-        "úschovňa"
+        "úschovňa",
+        "úschova",
+        "odložiť batožinu"
       ],
       "text": "The official airport FAQ says there is no left-luggage office (baggage storage room) at the airport.",
       "source_ids": [
@@ -147,8 +145,8 @@
         "pharmacy",
         "medicine",
         "drugstore",
-        "аптек",
-        "lekáreň"
+        "lekáreň",
+        "lieky"
       ],
       "text": "The official airport FAQ says there is no pharmacy at the airport. The 2018 terminal map used by this app still shows a pharmacy icon on the departures floor, so treat that icon as outdated.",
       "source_ids": [
@@ -163,8 +161,9 @@
         "currency",
         "atm",
         "cash",
-        "обмен",
-        "банкомат"
+        "zmenáreň",
+        "bankomat",
+        "hotovosť"
       ],
       "text": "The official airport FAQ says there is no currency exchange office at the airport. Several ATMs are available (UniCredit, VÚB and Euronet).",
       "source_ids": [
@@ -180,9 +179,10 @@
         "prm",
         "disability",
         "assistance",
-        "коляск",
-        "инвалид",
-        "imobil"
+        "imobil",
+        "invalidný vozík",
+        "asistencia",
+        "vozík"
       ],
       "text": "Passengers with reduced mobility get free assistance at the airport under EU Regulation 1107/2006. Request it at least 48 hours before departure through the airline or travel agent you booked with. At the airport, go to the assistance contact point at the entrance to the Departures terminal (marked with a pictogram) and call the assistance centre with the phone or call button there. All terminals are wheelchair accessible.",
       "source_ids": [
@@ -199,8 +199,9 @@
         "cancellation",
         "refund",
         "rebook",
-        "отмен",
-        "zrušen"
+        "zrušen",
+        "zrušený let",
+        "vrátenie peňazí"
       ],
       "text": "Under EU rules you can choose a refund of the unused part of the ticket or re-routing at the earliest opportunity. If you wait at the airport for re-routing, the airline must offer meals and refreshments in proportion to the wait and two calls or messages, plus a hotel if you are re-routed to the next day. Compensation may be due if you were told less than 14 days before departure, unless the airline proves extraordinary circumstances. Ask your airline's desk or check-in staff; the airport cannot rebook you.",
       "source_ids": [
@@ -214,8 +215,9 @@
         "delay",
         "delayed",
         "late",
-        "задерж",
-        "meškanie"
+        "meškanie",
+        "meškanie letu",
+        "mešká"
       ],
       "text": "If your flight is delayed by 2 hours or more at departure, the airline must offer meals and refreshments and, if needed, accommodation. You may be entitled to compensation if you reach your final destination 3 or more hours late, unless the delay was caused by extraordinary circumstances. Keep receipts and contact your airline.",
       "source_ids": [
@@ -234,9 +236,10 @@
         "taxi",
         "train station",
         "transport",
-        "автобус",
-        "центр",
-        "такси"
+        "autobus",
+        "do mesta",
+        "centrum",
+        "vlaková stanica"
       ],
       "text": "City bus 61 connects the airport with the Main Railway Station (Hlavná stanica); night bus N61 runs at night. Between the airport and the railway station on route 61 without transfers, a 30-minute ticket is enough. Slovak Lines also runs direct buses to Nivy Bus Station (about 15 minutes, up to 14 a day) and to Vienna (about 70 minutes); buy those tickets online.",
       "source_ids": [
@@ -253,7 +256,8 @@
         "hours",
         "24/7",
         "night",
-        "часы работы"
+        "otváracie hodiny",
+        "otvorené"
       ],
       "text": "Bratislava Airport is open 24/7 all year round. Individual shops and cafes have their own hours, which this app does not have yet.",
       "source_ids": [

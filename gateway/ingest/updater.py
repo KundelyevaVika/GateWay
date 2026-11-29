@@ -10,11 +10,15 @@ Sources:
   bts     - departures from the official bts.aero board (real gates and statuses)
             + arrivals from opensky/sample
   auto    - bts if enabled, then opensky if credentials exist, else sample; every failure falls back
+
+Flights of earlier days in the previous file that have not landed yet (late departures still in the
+air, delayed arrivals) are carried over into the new file, so a restart or a new day never drops a
+flight a passenger may still follow.
 """
 from __future__ import annotations
 
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable
 
@@ -92,11 +96,53 @@ class FlightUpdater:
             document["source"] = f"bts.aero departures board + {document['source']} arrivals"
             document["simulated"] = ["boarding_start", "boarding_end", "belt", "arrival status", "arrival delay"]
             used = f"bts+{used}"
+        carried = self.carry_over(self.repo.load_document(), document["flights"])
+        if carried:
+            document["flights"] = sorted(document["flights"] + carried, key=lambda f: f["scheduled"])
+            document["carried_over"] = len(carried)
         self.repo.save_document(document)
         flights = document["flights"]
         return {"source": used, "flights": len(flights),
                 "departures": sum(f["type"] == "departure" for f in flights),
+                "carried_over": len(carried),
                 "generated_at": document["generated_at"], "warnings": warnings}
+
+    # Departures saved before `arrives_at` existed (or taken from the official board) have no
+    # landing time: count them as flying for this long after take-off.
+    UNKNOWN_FLIGHT_TIME = timedelta(hours=4)
+
+    def landing_time(self, flight: dict[str, Any]) -> datetime:
+        if flight.get("arrives_at"):
+            return datetime.fromisoformat(flight["arrives_at"])
+        expected = datetime.fromisoformat(flight["scheduled"]) + timedelta(minutes=flight.get("delay_minutes") or 0)
+        return expected if flight["type"] == "arrival" else expected + self.UNKNOWN_FLIGHT_TIME
+
+    def carry_over(self, previous: dict[str, Any], new_flights: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Flights of earlier days from the previous file that have not landed yet.
+        Today's flights always come from the new download, so they are never doubled."""
+        if (previous.get("airport") or {}).get("icao") != self.converter.profile.icao:
+            return []                                    # another airport: nothing to keep
+        now = self.clock()
+        known = {(f["flight_id"], f["scheduled"]) for f in new_flights}
+        used_ids = {f["flight_id"] for f in new_flights}
+        kept = []
+        for flight in previous.get("flights", []):
+            if flight.get("status") == "cancelled" or (flight["flight_id"], flight["scheduled"]) in known:
+                continue
+            try:
+                if datetime.fromisoformat(flight["scheduled"]).date() >= now.date():
+                    continue                             # today's flights: the new download has them
+                if self.landing_time(flight) <= now:
+                    continue                             # already landed: not interesting any more
+            except (KeyError, ValueError):
+                continue
+            flight = dict(flight, carried_over=True)
+            if flight["flight_id"] in used_ids:          # same flight number today: keep both apart
+                day = datetime.fromisoformat(flight["scheduled"]).strftime("%d%m")
+                flight["flight_id"] = f"{flight['flight_id'].split('@')[0]}@{day}"
+            used_ids.add(flight["flight_id"])
+            kept.append(flight)
+        return kept
 
 
 def main() -> None:
@@ -112,7 +158,8 @@ def main() -> None:
     print(f"Airport: {container.airport.name} ({container.airport.icao})")
     result = container.flight_updater.update(args.source, save_sample=args.save_sample)
     print(f"Source: {result['source']} | flights: {result['flights']} "
-          f"(departures {result['departures']}) | saved at {result['generated_at']}")
+          f"(departures {result['departures']}, kept from before {result['carried_over']}) "
+          f"| saved at {result['generated_at']}")
     for warning in result["warnings"]:
         print("[!]", warning)
 

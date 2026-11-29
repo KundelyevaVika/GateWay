@@ -279,7 +279,7 @@ class CallHelpTool(Tool):
     name = "call_help"
     description = (
         "Call airport staff to the passenger RIGHT NOW and open an emergency ticket. Use it as soon "
-        "as the passenger asks for help in words (\"помогите\", \"зови на помощь\", \"сос\", "
+        "as the passenger asks for help in words (\"help me\", \"pomôžte mi\", \"sos\", "
         "\"call help\"), reports feeling unwell, needs a wheelchair, is lost, or a child is missing "
         "or alone. Categories: wheelchair, medical, lost, child, other. The result contains the "
         "ticket number and the exact confirmation to show the passenger — never invent a ticket.")

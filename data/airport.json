@@ -37,7 +37,7 @@
   "terminals": [
     {
       "id": "terminal_main",
-      "name": "Пассажирский терминал",
+      "name": "Passenger terminal",
       "floor_ids": [
         "f1",
         "f2",
@@ -50,7 +50,7 @@
       "id": "f1",
       "terminal_id": "terminal_main",
       "source_floor_label": "1",
-      "name": "Этаж 1 — прилёт и общедоступный зал",
+      "name": "Floor 1 — arrivals and public hall",
       "level_index": 0,
       "level_index_basis": "relative_order_only_not_official_storey_number",
       "elevation_m": null,
@@ -70,7 +70,7 @@
       "id": "f2",
       "terminal_id": "terminal_main",
       "source_floor_label": "2",
-      "name": "Этаж 2 — вылет non-Schengen",
+      "name": "Floor 2 — non-Schengen departures",
       "level_index": 1,
       "level_index_basis": "relative_order_only_not_official_storey_number",
       "elevation_m": null,
@@ -90,7 +90,7 @@
       "id": "f3",
       "terminal_id": "terminal_main",
       "source_floor_label": "3",
-      "name": "Этаж 3 — вылет Schengen и зона контроля",
+      "name": "Floor 3 — Schengen departures and security",
       "level_index": 2,
       "level_index_basis": "relative_order_only_not_official_storey_number",
       "elevation_m": null,
