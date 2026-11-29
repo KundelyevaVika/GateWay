@@ -25,11 +25,15 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     settings = settings or Settings.from_env()
     container = Container(settings, llm=llm)
 
-    def refresh_flights() -> None:
+    def refresh_flights(always: bool = False) -> None:
+        """always=True on start-up: every server restart downloads the flights again
+        (flights that have not landed yet are kept, see FlightUpdater.carry_over)."""
         try:
-            result = container.flight_updater.ensure_fresh()
+            updater = container.flight_updater
+            result = updater.update("auto") if always else updater.ensure_fresh()
             if result:
-                log.info("Flights refreshed from %s: %s flights", result["source"], result["flights"])
+                log.info("Flights refreshed from %s: %s flights (%s kept from before)",
+                         result["source"], result["flights"], result.get("carried_over", 0))
                 for warning in result["warnings"]:
                     log.warning(warning)
         except OpenSkyError as exc:
@@ -46,7 +50,7 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     async def lifespan(app: FastAPI):
         background = None
         if settings.refresh_flights_on_start:
-            await asyncio.to_thread(refresh_flights)
+            await asyncio.to_thread(refresh_flights, True)
             if settings.use_bts_board:
                 background = asyncio.create_task(keep_board_fresh())
         llm = await container.llm_health.check()

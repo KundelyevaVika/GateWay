@@ -29,7 +29,7 @@ def upcoming_departure(container):
 
 def test_selected_flight_and_gate_route_are_prefetched(container):
     flight = upcoming_departure(container)
-    reply, calls, _ = ask(container, "Где мой гейт и когда посадка?",
+    reply, calls, _ = ask(container, "Kde je moja brána a kedy je nástup?",
                           {"flight_id": flight.flight_id, "location_place_id": "f1:33_counter_e"})
     assert ("get_flight", json.dumps({"flight_id": flight.flight_id})) in calls
     assert reply["flight"]["flight_id"] == flight.flight_id
@@ -37,20 +37,20 @@ def test_selected_flight_and_gate_route_are_prefetched(container):
 
 
 def test_country_question_searches_the_board(container):
-    reply, calls, facts = ask(container, "Какие рейсы во Францию?", {})
+    reply, calls, facts = ask(container, "Ktoré lety idú do Francúzska?", {})
     assert ("search_flights", json.dumps({"country": "France", "type": "departure"}, sort_keys=True)) in calls
     assert reply["flight"] is None
 
 
 def test_rules_and_places_are_prefetched_with_sources(container):
-    reply, calls, _ = ask(container, "Есть ли в аэропорту аптека?", {})
+    reply, calls, _ = ask(container, "Je na letisku lekáreň?", {})
     assert ("get_info", json.dumps({"topic": "pharmacy"})) in calls
     assert "bts-faq" in {s["id"] for s in reply["sources"]}
 
 
 def test_wheelchair_passenger_gets_assistance_info(container):
     flight = upcoming_departure(container)
-    _, calls, _ = ask(container, "Мой рейс отменили. Что делать?",
+    _, calls, _ = ask(container, "Môj let zrušili. Čo mám robiť?",
                       {"flight_id": flight.flight_id, "needs": ["wheelchair"]})
     topics = {json.loads(a)["topic"] for t, a in calls if t == "get_info"}
     assert {"flight_cancelled", "reduced_mobility"} <= topics
@@ -63,7 +63,7 @@ def test_model_sees_compact_flight(container):
     assert seen["gate"] == flight.gate and "simulated_fields" not in seen and "demo_fields" in seen
 
 
-# ---------------------------------------------------------------- demo questions (RU / EN / SK)
+# ---------------------------------------------------------------- demo questions (EN / SK)
 def test_slovak_toilets_and_cafe_are_found(container):
     _, calls, _ = ask(container, "Kde sú toalety?")
     assert ("find_places", json.dumps({"category": "toilet"})) in calls
@@ -81,9 +81,8 @@ def test_stroller_in_english_also_gets_assistance_info(container):
     assert {"flight_cancelled", "reduced_mobility"} <= topics(calls)
 
 
-def test_transport_to_the_city_in_all_three_languages(container):
-    for question in ("Как добраться до города?", "How do I get to the city centre?",
-                     "Ako sa dostanem do centra?"):
+def test_transport_to_the_city_in_both_languages(container):
+    for question in ("How do I get to the city centre?", "Ako sa dostanem do centra?"):
         _, calls, _ = ask(container, question)
         assert "transport_city" in topics(calls), question
 
@@ -94,30 +93,30 @@ def test_liquids_question_in_slovak_reaches_the_rule(container):
 
 
 def test_extra_vocabulary_finds_topics_and_cities(container):
-    _, calls, _ = ask(container, "Где камера хранения?")
+    _, calls, _ = ask(container, "Kde je úschovňa?")
     assert "left_luggage" in topics(calls)
-    _, calls, _ = ask(container, "Какие рейсы в Ниццу?")
+    _, calls, _ = ask(container, "Which flights go to Nice?")
     assert ("search_flights", json.dumps({"city": "Nice", "type": "departure"}, sort_keys=True)) in calls
 
 
 def test_follow_up_inherits_the_topic_from_history(container):
-    history = [{"role": "user", "text": "Как добраться до города?"},
-               {"role": "assistant", "text": "Автобус 61 или такси."}]
-    for question in ("А пешком?", "Сколько стоит?"):
+    history = [{"role": "user", "text": "Ako sa dostanem do mesta?"},
+               {"role": "assistant", "text": "Autobus 61 alebo taxi."}]
+    for question in ("A pešo?", "Koľko to stojí?", "And on foot?"):
         _, calls, _ = ask(container, question, history=history)
         assert "transport_city" in topics(calls), question
 
 
 def test_follow_up_without_history_finds_no_topic(container):
-    _, calls, _ = ask(container, "Сколько стоит?")
+    _, calls, _ = ask(container, "Koľko to stojí?")
     assert "transport_city" not in topics(calls)
 
 
 # ------------------------------------------------- airline deadlines (data/avia_rules.json)
 def test_checkin_question_prefetches_airline_deadlines(container):
     """Check-in / bag drop cut-offs live in the airline rule book, not on the flight card."""
-    _, calls, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "RYR6524"})
-    assert ("get_flight_rules", json.dumps({"flight_id": "RYR6524", "language": "ru"})) in calls
+    _, calls, _ = ask(container, "When does check-in close?", {"flight_id": "RYR6524"})
+    assert ("get_flight_rules", json.dumps({"flight_id": "RYR6524", "language": "en"})) in calls
 
 
 def test_deadline_question_in_english_and_slovak_reaches_the_rule_book(container):
@@ -133,7 +132,7 @@ def test_deadline_words_without_a_flight_pull_in_no_rules(container):
 
 
 def test_envelope_carries_the_reminder_block_with_places_to_go(container):
-    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "RYR5889"})
+    reply, _, _ = ask(container, "When does check-in close?", {"flight_id": "RYR5889"})
     block = reply["reminders"]
     assert block["flight_id"] == "RYR5889" and block["airline_in_rule_book"] is True
     by_event = {d["event"]: d for d in block["deadlines"]}
@@ -148,27 +147,27 @@ def test_envelope_carries_the_reminder_block_with_places_to_go(container):
 
 def test_close_deadline_is_stated_in_the_reply_even_when_the_model_is_terse(container):
     """The UI renders reply_text only, so a due deadline must land there."""
-    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "RYR5889"})
-    assert "Регистрация на стойке закрывается в 16:03" in reply["reply_text"]
+    reply, _, _ = ask(container, "When does check-in close?", {"flight_id": "RYR5889"})
+    assert "Airport check-in closes at 16:03" in reply["reply_text"]
 
 
 def test_nothing_due_keeps_the_chat_silent(container):
     """Wizz's online check-in is scope-unknown and its counters closed, so no announcement."""
-    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "WZZ234"})
+    reply, _, _ = ask(container, "When does check-in close?", {"flight_id": "WZZ234"})
     assert reply["reminders"]["announcement"] == ""
     assert reply["reply_text"] == "ok"
 
 
 def test_arrival_has_no_departure_deadlines(container):
     arrival = next(f for f in container.flights.search(type="arrival"))
-    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": arrival.flight_id})
+    reply, _, _ = ask(container, "When does check-in close?", {"flight_id": arrival.flight_id})
     assert reply["reminders"]["deadlines"] == []
     assert reply["reminders"]["not_announced"][0]["state"] == "not_applicable"
 
 
 def test_airline_missing_from_the_rule_book_says_not_published(container):
     """Freight and private operators are not in the book: honest 'not_published', no invention."""
-    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "BCS13J"})
+    reply, _, _ = ask(container, "When does check-in close?", {"flight_id": "BCS13J"})
     block = reply["reminders"]
     assert block["airline_in_rule_book"] is False
     assert {n["state"] for n in block["not_announced"]} == {"not_published"}
@@ -176,7 +175,7 @@ def test_airline_missing_from_the_rule_book_says_not_published(container):
 
 
 def test_rule_sources_are_resolved_not_bare_ids(container):
-    reply, _, _ = ask(container, "Когда закрывается регистрация?", {"flight_id": "RYR5889"})
+    reply, _, _ = ask(container, "When does check-in close?", {"flight_id": "RYR5889"})
     airline_sources = [s for s in reply["sources"] if s["id"].startswith("ryanair")]
     assert airline_sources and all(s["url"] for s in airline_sources)
 
@@ -198,7 +197,7 @@ def test_a_deadline_the_model_already_stated_is_not_repeated(container):
     llm = ScriptedLLM(['{"type":"final","answer":"Регистрация закрывается в 16:03."}'])
     agent = ChatAgent(llm, container.tools, container.sources, container.now,
                       grounder=Grounder(container.tools, container.info))
-    reply = asyncio.run(agent.handle("Когда закрывается регистрация?", {"flight_id": "RYR5889"}))
+    reply = asyncio.run(agent.handle("When does check-in close?", {"flight_id": "RYR5889"}))
     assert reply["reply_text"] == "Регистрация закрывается в 16:03."
     assert reply["reminders"]["announcement"]  # still available for the card, just not repeated
 
@@ -219,7 +218,7 @@ def test_rules_are_fetched_once_per_turn(container):
 
     container.tools.execute = spy
     try:
-        asyncio.run(agent.handle("Когда закрывается регистрация?", {"flight_id": "RYR5889"}))
+        asyncio.run(agent.handle("When does check-in close?", {"flight_id": "RYR5889"}))
     finally:
         container.tools.execute = original
     assert sum(1 for name, _ in calls if name == "get_flight_rules") == 1
@@ -232,9 +231,9 @@ def test_a_deadline_is_announced_once_per_conversation(container):
     llm = ScriptedLLM(['{"type":"final","answer":"ok"}', '{"type":"final","answer":"ok"}'])
     agent = ChatAgent(llm, container.tools, container.sources, container.now,
                       grounder=Grounder(container.tools, container.info))
-    first = asyncio.run(agent.handle("Когда закрывается регистрация?", {"flight_id": "RYR5889"}))
-    second = asyncio.run(agent.handle("А где туалет?", {"flight_id": "RYR5889"}))
-    assert "Регистрация на стойке закрывается в 16:03" in first["reply_text"]
+    first = asyncio.run(agent.handle("When does check-in close?", {"flight_id": "RYR5889"}))
+    second = asyncio.run(agent.handle("And where is the toilet?", {"flight_id": "RYR5889"}))
+    assert "Airport check-in closes at 16:03" in first["reply_text"]
     assert second["reply_text"] == "ok"
     # The facts stay in the envelope for the card; only the repeated announcement stops.
     assert second["reminders"]["deadlines"]
@@ -247,8 +246,8 @@ def test_a_new_deadline_is_announced_even_after_an_earlier_one(container):
     llm = ScriptedLLM(['{"type":"final","answer":"ok"}'])
     agent = ChatAgent(llm, container.tools, container.sources, container.now,
                       grounder=Grounder(container.tools, container.info))
-    reply = asyncio.run(agent.handle("Когда закрывается регистрация?", {"flight_id": "RYR6524"}))
-    assert "Онлайн-регистрация закрывается в 16:11" in reply["reply_text"]
+    reply = asyncio.run(agent.handle("When does check-in close?", {"flight_id": "RYR6524"}))
+    assert "Online check-in closes at 16:11" in reply["reply_text"]
     keys = agent.announcements.key_of(reply["reminders"])
     assert keys == ["RYR6524|online_checkin_closes|16:11"]
 
@@ -288,7 +287,7 @@ def test_a_lost_bag_is_planned_to_the_lost_and_found_counter_not_to_help(contain
     assert "call_help" not in tools
     assert tools == {"find_places", "get_route"}
     route = next(f for f in facts if f["tool"] == "get_route")
-    assert route["result"]["destination"].startswith("Розыск багажа")
+    assert route["result"]["destination"].startswith("Baggage tracing")
 
 
 def test_baggage_without_a_location_still_finds_the_counter(container):
