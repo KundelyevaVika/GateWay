@@ -26,8 +26,9 @@ def load_dotenv(path: Path = PROJECT_ROOT / ".env") -> None:
 class Settings:
     data_dir: Path = PROJECT_ROOT / "data"
     web_dir: Path = PROJECT_ROOT / "gateway" / "web"
-    # Airport of the flight board: "EKCH" (Copenhagen) or "LZIB" (Bratislava). See ingest/airports.py
-    airport: str = "EKCH"
+    # Airport of the flight board: "LZIB" (Bratislava, default — its map is in data/) or "EKCH"
+    # (Copenhagen, old demo airport). See ingest/airports.py
+    airport: str = "LZIB"
     timezone: str = ""                  # empty = the airport's own time zone
     # LLM: "ollama" (local) or "openai" (any OpenAI-compatible API, e.g. the hackathon API)
     llm_provider: str = "ollama"
