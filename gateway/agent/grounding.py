@@ -113,7 +113,7 @@ FOLLOW_UP_STARTS = ("а ", "аесли", "и ", "или ", "ещё ", "еще ",
                     "how about", "a ", "a čo", "a co", "čo tak", "co tak", "a keď", "a ked")
 
 
-def _is_follow_up(text: str) -> bool:
+def is_follow_up(text: str) -> bool:
     """Short or connective-led question that only makes sense with the previous turn."""
     stripped = text.strip()
     if stripped.startswith(FOLLOW_UP_STARTS):
@@ -144,7 +144,7 @@ class Grounder:
              history: list[dict[str, str]] | None = None) -> list[PlannedCall]:
         text = f" {message.lower()} "
         known = set(self.topics(text)) | {c for c, words in CATEGORY_WORDS.items() if _has(text, words)}
-        if history and not known and _is_follow_up(message):
+        if history and not known and is_follow_up(message):
             # "А сколько ехать?" carries no subject of its own: keep the one from the last turn.
             previous = " ".join(t["text"] for t in history if t["role"] == "user")[-400:].lower()
             if previous:
