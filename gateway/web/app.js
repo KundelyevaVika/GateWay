@@ -2170,9 +2170,9 @@ class GatewayHubWebApp {
     this.places
       .filter((p) => p.floor_id === floor.id && p.x != null && p.y != null && !["elevator", "stairs_or_escalator"].includes(p.category) && matchCat(p.category))
       .forEach((p) => {
-        const col = p.category === "gate" ? "#38bdf8" : ["cafe", "restaurant", "bar"].includes(p.category) ? "#f59e0b" : "#a855f7";
+        // Transparent hit areas preserve clicks without covering the map icons.
         svg += `<g class="poi-pin" data-place="${esc(p.id)}" style="cursor:pointer">
-          <circle cx="${p.x}" cy="${p.y}" r="${r * 0.78}" fill="${col}" stroke="#0b101b" stroke-width="3" opacity="0.9"/>
+          <circle cx="${p.x}" cy="${p.y}" r="${r * 0.78}" fill="transparent" stroke="none" pointer-events="all"/>
         </g>`;
       });
 
@@ -2194,6 +2194,7 @@ class GatewayHubWebApp {
 
     $("#terminal-floor-svg").innerHTML = svg;
     $("#terminal-floor-svg").onclick = (e) => {
+      if (this.pickingLocation) return;
       const g = e.target.closest("[data-place]");
       if (g) {
         $("#route-to-select").value = g.dataset.place;
