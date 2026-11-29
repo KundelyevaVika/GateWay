@@ -372,6 +372,7 @@ import gateway.agent.helpdesk as helpdesk                       # noqa: E402
 from gateway.agent.grounding import Grounder                      # noqa: E402
 from gateway.agent.helpdesk import (                             # noqa: E402
     CATEGORIES, SEND, TicketDesk, categories, detect_request, lost_baggage)
+import gateway.agent.tools as tools_mod                           # noqa: E402
 from gateway.agent.tools import CallHelpTool                      # noqa: E402
 
 
@@ -406,6 +407,19 @@ def test_button_set_is_the_five_asked_for_and_has_no_rank():
     ("Zle mi je", "medical"),
     ("Нужна коляска", "wheelchair"),
     ("I need a wheelchair", "wheelchair"),
+    # A passenger states the emergency without ever saying "help": these used to create no
+    # ticket at all, so somebody who could not breathe was answered with a map.
+    ("Я упал и не могу встать", "medical"),
+    ("Я не могу дышать", "medical"),
+    ("Мне нужна скорая", "medical"),
+    ("Call an ambulance", "medical"),
+    ("У ребёнка аллергия, нужен врач", "medical"),
+    ("Мой сын пропал", "child"),
+    ("My daughter is missing", "child"),
+    ("Moja dcéra sa stratila", "child"),
+    ("Меня обокрали", "other"),
+    ("My wallet was stolen", "other"),
+    ("Мне нужен сотрудник аэропорта", "other"),
 ])
 def test_detect_request_opens_a_ticket(text, category):
     assert detect_request(text) == category
@@ -432,6 +446,26 @@ def test_detect_request_leaves_ordinary_questions_alone(text):
 def test_lost_baggage_goes_to_the_counter_not_to_an_emergency():
     for text in ("Я потерял багаж", "I lost my luggage", "Stratil som batožinu"):
         assert lost_baggage(text.lower()) and detect_request(text) is None
+
+
+def test_a_long_description_of_the_problem_still_creates_a_ticket(container):
+    """The brief asks for a passenger describing the whole problem, not for a keyword."""
+    long_message = ("Я потерялся, я в розовом пальто, стою у выхода 3 рядом с кафе, "
+                    "меня зовут Анна, со мной ничего не случилось, но я не понимаю, "
+                    "куда идти, и у меня разряжается телефон, поэтому я пишу сюда, "
+                    "пожалуйста, позовите сотрудника аэропорта, который сможет меня проводить. "
+                    "Я жду уже двадцать минут и начинаю волноваться, потому что мой рейс "
+                    "улетает через сорок минут, а я не знаю, где находится мой гейт.")
+    assert len(long_message) > 300
+    agent, _ = make_agent(container, ['{"type":"final","answer":"Помощь идёт."}'])
+    agent.grounder = Grounder(container.tools, container.info)
+    reply = asyncio.run(agent.handle(long_message, {"session_id": "long"}))
+    assert reply["help"] and reply["help"]["tickets"], "a long distress message must open a ticket"
+    ticket = reply["help"]["tickets"][0]
+    assert ticket["category"] == "lost"
+    # The note is the passenger's own words, cut to the tool limit, never the reason to drop it.
+    assert 0 < len(ticket["note"]) <= tools_mod.MAX_NOTE_CHARS
+    assert ticket["id"] in reply["reply_text"]
 
 
 def test_ticket_is_grouped_by_category_not_by_severity():
@@ -705,3 +739,52 @@ def test_a_refusal_is_private_to_the_passenger_who_asked(container):
     assert bob_again["off_topic"] is None
     alice_again = asyncio.run(agent.handle("а ещё?", {"session_id": "alice"}))
     assert alice_again["off_topic"]["allowed"] is False
+
+
+# ---------------------------------------------------- robustness of the model conversation
+def test_malformed_tool_arguments_do_not_break_the_chat(container):
+    """A small model sends a list instead of an object; the chat must answer, not fail."""
+    agent, llm = make_agent(container, [
+        '{"type":"tool_call","name":"find_places","arguments":["toilet"]}',
+        '{"type":"final","answer":"Уточните, пожалуйста, вопрос."}',
+    ])
+    reply = asyncio.run(agent.handle("Where is the toilet?", {}))
+    # The list becomes an empty object, the tool layer reports invalid_arguments and the model
+    # gets a chance to recover instead of the request ending in HTTP 500.
+    assert [e["code"] for e in reply["errors"]] == ["invalid_arguments"]
+    assert reply["reply_text"] == "Уточните, пожалуйста, вопрос."
+    assert "find_places" in reply["tools_used"]
+    sent = json.loads(llm.calls[1][-1]["content"])["tool_result"]["result"]
+    assert sent["error"]["code"] == "invalid_arguments"
+
+
+def test_an_unexpected_llm_failure_becomes_a_known_error(container):
+    """The API maps AgentError to a status; anything else would be a bare 500."""
+    class Broken(ScriptedLLM):
+        async def complete(self, system, messages):
+            raise RuntimeError("boom")
+
+    agent = ChatAgent(Broken([]), container.tools, container.sources, container.now)
+    with pytest.raises(AgentError) as raised:
+        asyncio.run(agent.handle("Where is my gate?", {}))
+    assert raised.value.code == "agent_failed"
+
+
+def test_baggage_without_the_word_lost_still_goes_to_the_counter(container):
+    """'Where is my luggage?' is a baggage question: it used to plan nothing at all."""
+    for text in ("Где мой багаж?", "Where is my luggage?", "Потерял сумку",
+                 "Мой чемодан не приехал"):
+        agent, _ = make_agent(container, ['{"type":"final","answer":"Стойка на 1 этаже."}'])
+        agent.grounder = Grounder(container.tools, container.info)
+        reply = asyncio.run(agent.handle(text, {}))
+        assert reply["help"] is None, text
+        assert "find_places" in reply["tools_used"], text
+
+
+def test_a_relative_with_a_lost_bag_is_not_a_missing_child():
+    """'My son lost his bag' is a baggage question; only the child itself may be missing."""
+    for text in ("My son lost his bag", "Мой сын потерял сумку", "Мой сын потерял багаж",
+                 "My son is fine, where is the toilet?"):
+        assert detect_request(text) is None, text
+    for text in ("Мой сын пропал", "My son is lost", "My daughter is missing"):
+        assert detect_request(text) == "child", text

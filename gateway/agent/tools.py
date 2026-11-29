@@ -9,7 +9,7 @@ import logging
 from abc import ABC, abstractmethod
 from typing import Any, Callable, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model, field_validator
 
 from gateway.agent.avia_rules import EVENT_FAMILIES, EVENT_LABEL, EVENTS, FlightReminders, detect_language, load_rules
 from gateway.agent.helpdesk import CATEGORIES, TicketDesk, categories, detect_request
@@ -18,6 +18,8 @@ from gateway.services.info import OPENSKY_SOURCE
 from gateway.services.places import CATEGORY_ALIASES
 
 log = logging.getLogger(__name__)
+# A ticket note is the passenger's own words, so it may be as long as the chat message itself.
+MAX_NOTE_CHARS = 2000
 PlaceCategory = Literal[tuple(CATEGORY_ALIASES)]  # type: ignore[valid-type]
 RuleEvent = Literal[(*EVENTS, "boarding_opens", *EVENT_FAMILIES)]  # type: ignore[valid-type]
 HelpCategory = Literal[tuple(CATEGORIES)]  # type: ignore[valid-type]
@@ -286,8 +288,17 @@ class CallHelpTool(Tool):
 
     class Args(Arguments):
         category: HelpCategory
-        note: Optional[str] = Field(default=None, max_length=300)
+        note: Optional[str] = Field(default=None, max_length=MAX_NOTE_CHARS)
         language: Optional[Literal["ru", "en", "sk"]] = None
+
+        @field_validator("note", mode="before")
+        @classmethod
+        def _shorten(cls, value):
+            # A passenger who describes the whole problem ("я потерялся, я в розовом пальто, у
+            # выхода 3…") must still get a ticket: the note is cut, never rejected.
+            if isinstance(value, str) and len(value) > MAX_NOTE_CHARS:
+                return value[:MAX_NOTE_CHARS]
+            return value
 
     def __init__(self, desk: TicketDesk, language: str = "ru"):
         self.desk, self.language = desk, language
