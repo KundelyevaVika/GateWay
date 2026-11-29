@@ -6238,7 +6238,7 @@
     {
       "id": "f1:unknown",
       "floor_id": "f1",
-      "name": "Доступ не установлен",
+      "name": "Access unknown",
       "access_class": "unknown",
       "source_color": null,
       "geometry": null,
@@ -6248,7 +6248,7 @@
     {
       "id": "f1:landside",
       "floor_id": "f1",
-      "name": "Предполагаемая общедоступная зона",
+      "name": "Assumed public area",
       "access_class": "landside",
       "source_color": null,
       "geometry": null,
@@ -6258,7 +6258,7 @@
     {
       "id": "f2:unknown",
       "floor_id": "f2",
-      "name": "Доступ не установлен",
+      "name": "Access unknown",
       "access_class": "unknown",
       "source_color": null,
       "geometry": null,
@@ -6268,7 +6268,7 @@
     {
       "id": "f2:landside",
       "floor_id": "f2",
-      "name": "Предполагаемая общедоступная зона",
+      "name": "Assumed public area",
       "access_class": "landside",
       "source_color": null,
       "geometry": null,
@@ -6278,7 +6278,7 @@
     {
       "id": "f3:unknown",
       "floor_id": "f3",
-      "name": "Доступ не установлен",
+      "name": "Access unknown",
       "access_class": "unknown",
       "source_color": null,
       "geometry": null,
@@ -6288,7 +6288,7 @@
     {
       "id": "f3:landside",
       "floor_id": "f3",
-      "name": "Предполагаемая общедоступная зона",
+      "name": "Assumed public area",
       "access_class": "landside",
       "source_color": null,
       "geometry": null,
@@ -6298,7 +6298,7 @@
     {
       "id": "f1:arr_sch",
       "floor_id": "f1",
-      "name": "Прилёт Schengen",
+      "name": "Schengen arrivals",
       "access_class": "arrivals_schengen",
       "source_color": "#4597D3",
       "geometry": null,
@@ -6308,7 +6308,7 @@
     {
       "id": "f1:arr_non",
       "floor_id": "f1",
-      "name": "Прилёт non-Schengen",
+      "name": "Non-Schengen arrivals",
       "access_class": "arrivals_non_schengen",
       "source_color": "#E91C52",
       "geometry": null,
@@ -6318,7 +6318,7 @@
     {
       "id": "f1:outside",
       "floor_id": "f1",
-      "name": "Привокзальная площадь",
+      "name": "Terminal forecourt",
       "access_class": "outside",
       "source_color": null,
       "geometry": null,
@@ -6328,7 +6328,7 @@
     {
       "id": "f2:dep_non",
       "floor_id": "f2",
-      "name": "Вылет non-Schengen",
+      "name": "Non-Schengen departures",
       "access_class": "departures_non_schengen",
       "source_color": "#62B239",
       "geometry": null,
@@ -6338,7 +6338,7 @@
     {
       "id": "f3:dep_sch",
       "floor_id": "f3",
-      "name": "Вылет Schengen",
+      "name": "Schengen departures",
       "access_class": "departures_schengen",
       "source_color": "#F9E21B",
       "geometry": null,
@@ -6348,7 +6348,7 @@
     {
       "id": "f3:boarding",
       "floor_id": "f3",
-      "name": "Зона выхода на посадку; доступ не установлен",
+      "name": "Boarding gate area; access unknown",
       "access_class": "restricted_unknown",
       "source_color": null,
       "geometry": null,

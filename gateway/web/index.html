@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/static/style.css?v=gh10">
+  <link rel="stylesheet" href="/static/style.css?v=gh12">
 </head>
 <body>
 <div class="desktop-shell">
@@ -100,7 +100,7 @@
         <span data-i18n="language_label">Language:</span>
         <div class="lang-segmented" id="lang-switcher">
           <button type="button" data-lang="en" class="active">English</button>
-          <button type="button" data-lang="ja">日本語</button>
+          <button type="button" data-lang="sk">Slovenčina</button>
         </div>
       </div>
       <div class="hub-pills-row" id="settings-hub-pills"></div>
@@ -481,9 +481,9 @@
       </div>
       <textarea id="help-note" rows="2" maxlength="500" placeholder="Anything staff should know (optional)"></textarea>
       <div class="help-where">
-        <div><b>Where:</b> <span id="help-where-text">—</span></div>
-        <div><b>Flight:</b> <span id="help-flight-text">—</span></div>
-        <div class="help-hint">Wrong place? Set it with “I'm here” on the Terminal Map or in Settings.</div>
+        <div><b id="help-where-label">Where:</b> <span id="help-where-text">—</span></div>
+        <div><b id="help-flight-label">Flight:</b> <span id="help-flight-text">—</span></div>
+        <div class="help-hint" id="help-hint">Wrong place? Set it with “I'm here” on the Terminal Map or in Settings.</div>
       </div>
       <button type="submit" class="help-send" id="help-send" disabled>Call staff</button>
     </form>
@@ -503,6 +503,6 @@
 </div>
 
 <div class="toast-banner hidden" id="app-toast"></div>
-<script src="/static/app.js?v=gh11"></script>
+<script src="/static/app.js?v=gh12"></script>
 </body>
 </html>

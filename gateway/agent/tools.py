@@ -11,7 +11,8 @@ from typing import Any, Callable, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, create_model
 
-from gateway.agent.avia_rules import EVENT_FAMILIES, EVENT_LABEL, EVENTS, FlightReminders, load_rules
+from gateway.agent.avia_rules import EVENT_FAMILIES, EVENT_LABEL, EVENTS, FlightReminders, detect_language, load_rules
+from gateway.agent.helpdesk import CATEGORIES, TicketDesk, categories, detect_request
 from gateway.services import FlightService, InfoService, PlaceService, RouteNotFound, RoutePlanner, RouteRequest
 from gateway.services.info import OPENSKY_SOURCE
 from gateway.services.places import CATEGORY_ALIASES
@@ -19,6 +20,7 @@ from gateway.services.places import CATEGORY_ALIASES
 log = logging.getLogger(__name__)
 PlaceCategory = Literal[tuple(CATEGORY_ALIASES)]  # type: ignore[valid-type]
 RuleEvent = Literal[(*EVENTS, "boarding_opens", *EVENT_FAMILIES)]  # type: ignore[valid-type]
+HelpCategory = Literal[tuple(CATEGORIES)]  # type: ignore[valid-type]
 
 
 class PassengerContext(BaseModel):
@@ -30,6 +32,8 @@ class PassengerContext(BaseModel):
     x: Optional[float] = None
     y: Optional[float] = None
     needs: list[str] = Field(default_factory=list)   # e.g. ["wheelchair"]
+    # Set by the agent from the request, not by the browser: which chat a ticket belongs to.
+    conversation: Optional[str] = None
 
     @property
     def wheelchair(self) -> bool:
@@ -269,6 +273,52 @@ class GetFlightRulesTool(Tool):
             "notes": result["notes"], "rules_checked_on": result["rules_checked_on"],
             "rules_review_due_on": result["rules_review_due_on"],
         }
+
+
+class CallHelpTool(Tool):
+    name = "call_help"
+    description = (
+        "Call airport staff to the passenger RIGHT NOW and open an emergency ticket. Use it as soon "
+        "as the passenger asks for help in words (\"help me\", \"pomôžte mi\", \"sos\", "
+        "\"call help\"), reports feeling unwell, needs a wheelchair, is lost, or a child is missing "
+        "or alone. Categories: wheelchair, medical, lost, child, other. The result contains the "
+        "ticket number and the exact confirmation to show the passenger — never invent a ticket.")
+
+    class Args(Arguments):
+        category: HelpCategory
+        note: Optional[str] = Field(default=None, max_length=300)
+        language: Optional[Literal["ru", "en", "sk"]] = None
+
+    def __init__(self, desk: TicketDesk, language: str = "ru"):
+        self.desk, self.language = desk, language
+
+    def run(self, args, context):
+        conversation = context.conversation or ""
+        existing = [t for t in self.desk.open_for(conversation) if t.category == args.category]
+        # The note is the passenger's own words; without one, fall back to the passenger's language,
+        # never to detect_language("") which would answer an empty string with "en".
+        language = args.language or (detect_language(args.note) if args.note else None) or self.language
+        ticket = self.desk.create(
+            category=args.category, note=args.note or "", conversation=conversation,
+            language=language, place_id=context.location_place_id, floor_id=context.floor_id,
+            x=context.x, y=context.y, flight_id=context.flight_id)
+        return {
+            "ticket": ticket.to_dict(),
+            "confirmation": ticket.message,
+            # A repeated call is one passenger, not two tickets: say "already called" instead.
+            "duplicate": any(t.id == ticket.id for t in existing),
+            "categories": categories(),
+            "source_ids": [],
+        }
+
+    def for_model(self, result):
+        if "error" in result:
+            return result
+        ticket = result["ticket"]
+        return {"ticket_id": ticket["id"], "category": ticket["category"],
+                "category_title": ticket["category_title"], "status": ticket["status"],
+                "duplicate": result["duplicate"], "confirmation": result["confirmation"],
+                "staff_hint": ticket["staff_hint"]}
 
 
 # ------------------------------------------------------------------------ registry

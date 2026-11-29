@@ -99,6 +99,8 @@ class Flight:
     live_status: bool = False      # True when status comes from the airport's own board
     icao24: str | None = None
     other_airport_icao: str | None = None
+    arrives_at: datetime | None = None   # landing at the end of the flight (OpenSky), if known
+    carried_over: bool = False           # kept from an earlier day because it has not landed yet
 
     @property
     def expected(self) -> datetime:
@@ -121,11 +123,12 @@ class Flight:
             simulated_fields=tuple(raw.get("simulated_fields") or ()),
             live_status=bool(raw.get("live_status")),
             icao24=raw.get("icao24"), other_airport_icao=raw.get("other_airport_icao"),
+            arrives_at=dt(raw.get("arrives_at")), carried_over=bool(raw.get("carried_over")),
         )
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
-        for key in ("scheduled", "boarding_start", "boarding_end"):
+        for key in ("scheduled", "boarding_start", "boarding_end", "arrives_at"):
             value = getattr(self, key)
             data[key] = value.isoformat() if value else None
         data["expected"] = self.expected.isoformat()

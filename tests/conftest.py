@@ -26,7 +26,7 @@ class ScriptedLLM(LLMClient):
 @pytest.fixture()
 def settings(tmp_path):
     data = tmp_path / "data"
-    shutil.copytree(PROJECT_ROOT / "data", data, ignore=shutil.ignore_patterns("flights.json"))
+    shutil.copytree(PROJECT_ROOT / "data", data, ignore=shutil.ignore_patterns("flights.json", "help_requests.json"))
     # The terminal map and the recorded sample in data/ are Bratislava's, so tests run on LZIB.
     return Settings(data_dir=data, airport="LZIB", refresh_flights_on_start=False,
                     opensky_credentials=tmp_path / "missing-credentials.json")
